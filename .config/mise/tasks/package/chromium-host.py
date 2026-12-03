@@ -534,4 +534,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        raise SystemExit("package:chromium-host needs macOS and Xcode.")
     main()

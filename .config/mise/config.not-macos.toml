@@ -1,7 +1,8 @@
 # Loaded off macOS only (see .config/miserc.toml). The tasks below need
 # Xcode, so they don't exist elsewhere, and `mise run` of one fails as an
 # unknown task. Each also checks for macOS itself, for a run with MISE_ENV
-# set or of the file directly.
+# set or of the file directly, except the App Store archive guard, whose
+# tests run it with a stand-in xcodebuild.
 [task_config]
 excludes = [
   ".config/mise/tasks/validate.sh",
@@ -9,4 +10,11 @@ excludes = [
   ".config/mise/tasks/build/experiment.sh",
   ".config/mise/tasks/build/ios-experiment.sh",
   ".config/mise/tasks/install/local-release.sh",
+  ".config/mise/tasks/build/apple-core.py",
+  ".config/mise/tasks/desktop/compare.py",
+  ".config/mise/tasks/engine/fork.py",
+  ".config/mise/tasks/engine/install-runner.py",
+  ".config/mise/tasks/package/apple-core.py",
+  ".config/mise/tasks/package/chromium-host.py",
+  ".config/mise/tasks/release/app-store-archive.py",
 ]

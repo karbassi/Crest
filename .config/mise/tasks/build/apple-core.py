@@ -181,6 +181,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        raise SystemExit("build:apple-core needs macOS and Xcode.")
     try:
         main()
     except (RuntimeError, KeyError, subprocess.CalledProcessError) as error:

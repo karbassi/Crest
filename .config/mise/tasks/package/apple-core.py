@@ -9,6 +9,7 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
+import sys
 
 
 def main():
@@ -36,4 +37,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        raise SystemExit("package:apple-core needs macOS and Xcode.")
     main()
