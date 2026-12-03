@@ -174,7 +174,7 @@ def main():
         if args.guest_engine:
             ready(desktop, f"http://127.0.0.1:{bridge_port}/session")
         # Without Accessibility access the windows can still be arranged by hand.
-        subprocess.run(["swift", ROOT / ".config/mise/lib/desktop/desktop-parity.swift", "arrange",
+        subprocess.run(["swift", ROOT / ".config/mise/tasks/desktop/parity.swift", "arrange",
                         str(reference.pid), str(desktop.pid)], check=False)
         print(f"Native PID {reference.pid}, Svelte PID {desktop.pid}. Ctrl-C ends this comparison.", flush=True)
         processes.extend([reference, desktop])

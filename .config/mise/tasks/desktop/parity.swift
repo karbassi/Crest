@@ -1,9 +1,18 @@
+#!/usr/bin/env swift
+//MISE description="macOS: arrange or record native Crest and the Svelte interface side by side (see CrestDesktop/README.md)"
+//MISE alias="desktop:parity"
+//USAGE arg "<command>" help="arrange, capture, capture-click or capture-hover"
+//USAGE arg "<arguments>" var=#true help="NATIVE_PID SVELTE_PID, then the gesture or pointer positions, a new folder and optionally milliseconds"
 // Operates on the two comparison processes printed by desktop/compare.py.
 import AppKit
 import CoreMedia
 import ImageIO
 import ScreenCaptureKit
 import UniformTypeIdentifiers
+
+#if !os(macOS)
+    #error("desktop:parity needs macOS.")
+#endif
 
 struct ComparisonError: LocalizedError {
     let message: String
@@ -350,7 +359,7 @@ do {
             duration: duration)
         let data = try JSONEncoder().encode(["native": mac, "svelte": ui])
         let template = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(
-            "desktop-parity-viewer.html")
+            "parity-viewer.html")
         let html = try String(contentsOf: template, encoding: .utf8).replacingOccurrences(
             of: "FRAME_TIMES", with: String(decoding: data, as: UTF8.self))
         try html.write(to: folder.appendingPathComponent("index.html"), atomically: true, encoding: .utf8)

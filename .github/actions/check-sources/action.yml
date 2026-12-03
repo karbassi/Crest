@@ -10,7 +10,7 @@ runs:
 
     - name: Compile the desktop comparison recorder
       shell: bash
-      run: xcrun swiftc -typecheck .config/mise/lib/desktop/desktop-parity.swift
+      run: xcrun swiftc -typecheck .config/mise/tasks/desktop/parity.swift
 
     - name: Test script contracts with macOS tools
       shell: bash

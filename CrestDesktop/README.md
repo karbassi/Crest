@@ -758,6 +758,6 @@ Settings page lists its extensions, to turn on or off, remove, or copy to other
 Spaces (`ListExtensions`, `ChangeExtension`). Side panels wait for that
 feature here.
 
-`chromium_engine.py key --host win-x64` names the Windows engine; its key
+`mise run engine:key --host win-x64` names the Windows engine; its key
 covers the inputs every engine shares and the Windows profile, so a change to
 one host's inputs leaves the other's published engine valid.
