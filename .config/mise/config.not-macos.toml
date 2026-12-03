@@ -1,0 +1,12 @@
+# Loaded off macOS only (see .config/miserc.toml). The tasks below need
+# Xcode, so they don't exist elsewhere, and `mise run` of one fails as an
+# unknown task. Each also checks for macOS itself, for a run with MISE_ENV
+# set or of the file directly.
+[task_config]
+excludes = [
+  ".config/mise/tasks/validate.sh",
+  ".config/mise/tasks/audit/periphery.sh",
+  ".config/mise/tasks/build/experiment.sh",
+  ".config/mise/tasks/build/ios-experiment.sh",
+  ".config/mise/tasks/install/local-release.sh",
+]

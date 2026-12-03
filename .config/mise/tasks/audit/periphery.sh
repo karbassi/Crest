@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="macOS: report unused Swift code with Periphery"
 set -euo pipefail
+[[ $OSTYPE == darwin* ]] || { echo "audit:periphery needs macOS and Xcode." >&2; exit 1; }
 
 # This file is .config/mise/tasks/audit/periphery.sh.
 repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-$(cd "$(dirname "$0")/../../../.." && pwd)}"

@@ -1,0 +1,6 @@
+# mise reads this before its config files. Off macOS it adds the not-macos
+# config environment, .config/mise/config.not-macos.toml, which leaves out
+# the tasks that need Xcode.
+{% if os() != "macos" %}
+env = ["not-macos"]
+{% endif %}

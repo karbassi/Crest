@@ -36,6 +36,7 @@ r/CrestBrowser and Discord.
 - A task is a bash file, `.sh`, starting with `#!/usr/bin/env bash`, unless its logic suits Python better. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`, and start a task that needs macOS with a check that says so.
 - A task whose logic suits Python, such as `bootstrap.py`, is a `.py` file starting with `#!/usr/bin/env python`.
 - `#MISE` lines under the shebang give its description and dependencies, and `#USAGE` lines its arguments, so `mise run <task> --help` describes it. A task that only hands its arguments to a script sets `raw_args=true` instead, so the script answers `--help`. A task runs from the repository root.
+- A task that needs macOS starts with a check that fails elsewhere, and is listed in `.config/mise/config.not-macos.toml`, the config environment `.config/miserc.toml` loads off macOS, so Linux and Windows don't list it.
 - A check `mise run check` should run carries `tags=["check"]`. A task only CI or a build calls carries `hide=true`. A task that rewrites files from others declares them as `sources` and `outputs`, so mise skips it while they are unchanged; `mise run --force` runs it anyway. Tasks that share state outside the checkout, such as the Chromium workspace, take the same `lock`.
 
 On Windows, tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, where every task but the native Windows ones runs.
