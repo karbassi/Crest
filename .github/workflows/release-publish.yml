@@ -536,7 +536,7 @@ jobs:
 
           mkdir -p "$release_root/chromium"
           chromium_app="$release_root/chromium/Crest.app"
-          CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" python3 .config/mise/tasks/package/chromium-host.py \
+          CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" mise run package:chromium-host \
             --browser "$engine_root/Chromium.app" \
             --product \
             --distribution \
@@ -637,7 +637,7 @@ jobs:
           if [[ -n "$PREVIOUS_COMMIT" ]]; then
             release_note_arguments+=(--previous-ref "$PREVIOUS_COMMIT")
           fi
-          python3 .config/mise/tasks/release/notes.py \
+          mise run release:notes \
             "${release_note_arguments[@]}" \
             > "$release_notes"
 
@@ -647,7 +647,7 @@ jobs:
 
           if [[ "$RELEASE_CHANNEL" != "stable" ]]; then
             ensure_prerelease
-            python3 .config/mise/tasks/release/reconcile-assets.py \
+            mise run release:reconcile-assets \
               --repository "$GITHUB_REPOSITORY" \
               --release-tag "$RELEASE_TAG" \
               --asset "$installer_asset" \

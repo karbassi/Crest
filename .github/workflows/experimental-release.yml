@@ -473,7 +473,7 @@ jobs:
 
           mkdir -p "$release_root/chromium"
           chromium_app="$release_root/chromium/Crest.app"
-          CREST_DEFAULT_UPDATE_CHANNEL=development python3 .config/mise/tasks/package/chromium-host.py \
+          CREST_DEFAULT_UPDATE_CHANNEL=development mise run package:chromium-host \
             --browser "$engine_root/Chromium.app" \
             --product \
             --distribution \
@@ -624,7 +624,7 @@ jobs:
           }
 
           ensure_prerelease
-          python3 .config/mise/tasks/release/reconcile-assets.py \
+          mise run release:reconcile-assets \
             --repository "$GITHUB_REPOSITORY" \
             --release-tag "$RELEASE_TAG" \
             --asset "$installer_asset" \

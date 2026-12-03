@@ -261,7 +261,7 @@ jobs:
 
       - name: Check the archived version
         shell: bash
-        run: python3 .config/mise/tasks/release/app-store-archive.py archive --archive "$ARCHIVE_PATH" --build "$BUILD_NUMBER"
+        run: mise run release:app-store-archive archive --archive "$ARCHIVE_PATH" --build "$BUILD_NUMBER"
 
       - name: Export for App Store Connect
         if: matrix.signs
