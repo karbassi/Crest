@@ -27,7 +27,7 @@ r/CrestBrowser and Discord.
 ## Local setup
 
 1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets. `swift-format` ships with Xcode; the checks call it through `xcrun`.
-2. Install [mise](https://mise.jdx.dev). It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, ripgrep and XcodeGen in `.config/mise/config.toml`.
+2. Install [mise](https://mise.jdx.dev); building in Xcode needs it too, since the core's build phases run through `mise run`. It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, ripgrep and XcodeGen in `.config/mise/config.toml`.
 3. From the repository root, run `mise trust`, then `mise install`.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
