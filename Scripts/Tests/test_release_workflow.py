@@ -187,7 +187,47 @@ class ReleasePreflightTests(unittest.TestCase):
             self.assertNotRegex(workflow, r"(?m)^concurrency:")
         queued = triggers.split("\n  publish:\n", 1)[1]
         self.assertIn("needs.merge.outputs.pull_request != ''", queued.split("    concurrency:\n", 1)[0])
-        self.assertIn("      group: crest-macos-release\n", queued)
+        # Stable waits in a queue of its own, where no Development run replaces it.
+        self.assertIn("'crest-macos-release-stable' || 'crest-macos-release' }}\n", queued)
+
+    def test_a_merge_that_adds_a_write_up_publishes_stable_under_its_own_tag(self) -> None:
+        write_up = self.repository / "Documentation/ReleaseNotes/stable/reliable-history.json"
+        write_up.parent.mkdir(parents=True)
+        write_up.write_text('{"release": {"summary": "Crest keeps release history."}}\n')
+        self.git("add", "Documentation")
+        self.git("commit", "-m", "Release (#1416)")
+        release_commit = self.git("rev-parse", "HEAD")
+        merge = {"GITHUB_EVENT_NAME": "push", "GITHUB_SHA": release_commit}
+
+        found, outputs = self.run_script(workflow_script("Look for a Stable write-up", TRIGGERS))
+        self.assertEqual(found.returncode, 0, found.stderr)
+        self.assertEqual(outputs["stable"], "true")
+
+        # The commit is 0.5.27, so the release creates v0.5.27 at it.
+        result, outputs = self.preflight(**merge, REQUESTED_CHANNEL="stable")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            (outputs["channel"], outputs["create_tag"], outputs["release_tag"], outputs["source_sha"]),
+            ("stable", "true", "v0.5.27", release_commit),
+        )
+
+        # A rerun finds the tag its first attempt pushed; a tag on another
+        # commit stops it.
+        self.git("tag", "-a", "v0.5.27", "-m", "Crest 0.5.27")
+        rerun, outputs = self.preflight(**merge, REQUESTED_CHANNEL="stable")
+        self.assertEqual(rerun.returncode, 0, rerun.stderr)
+        self.git("tag", "-d", "v0.5.27")
+        self.git("tag", "-a", "v0.5.27", "-m", "Crest 0.5.27", self.current_commit)
+        taken, outputs = self.preflight(**merge, REQUESTED_CHANNEL="stable")
+        self.assertNotEqual(taken.returncode, 0)
+        self.assertIn("v0.5.27 already names", taken.stderr)
+
+        # A merge that adds no write-up cannot publish Stable.
+        self.git("reset", "--hard", self.current_commit)
+        plain, outputs = self.preflight(GITHUB_EVENT_NAME="push", REQUESTED_CHANNEL="stable")
+        self.assertNotEqual(plain.returncode, 0)
+        self.assertIn("adds no Stable write-up", plain.stderr)
+        self.assertEqual(outputs, {})
 
     def test_a_push_to_main_publishes_only_a_pull_requests_merge_commit(self) -> None:
         def merged(number: int, merge_commit: str, base: str = "main",

@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-#MISE description="Check that the scripts Xcode, MSBuild and Xcode Cloud run stay compatible with Python 3.9"
+#MISE description="Check that the scripts Xcode, MSBuild and the App Store archive guard run stay compatible with Python 3.9"
 #MISE tools={ python = "3.9.25" }
 """Keep the scripts a build runs itself compatible with Python 3.9.
 
-Xcode build phases, MSBuild and Xcode Cloud run these under the system
-Python 3.9 that ships with Xcode, so they cannot use newer syntax or standard
+Xcode build phases, MSBuild and the App Store archive workflow's guard run
+these under the system Python 3.9 that ships with Xcode, so they cannot use newer syntax or standard
 library additions. Each file is parsed with Python 3.9's grammar and scanned
 for standard library APIs added after 3.9. Run under a real Python 3.9, as
 `mise run lint:python39` runs it, each file is also imported, which
@@ -27,8 +27,8 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
 # The scripts a build runs, as repository paths: Xcode's build phases
-# (project.yml), MSBuild's targets (CrestCore), Xcode Cloud (ci_scripts) and
-# the App Store archive workflow's Xcode guard, which runs before mise. The
+# (project.yml), MSBuild's targets (CrestCore) and the App Store archive
+# workflow's guard, which runs before mise and imports crest_version. The
 # modules they import from their own folder are found and checked too. A
 # script added to one of those builds joins this list.
 ENTRY_POINTS = (

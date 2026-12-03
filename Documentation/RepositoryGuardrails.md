@@ -55,7 +55,8 @@ adds one new fragment, `changes/<slug>.json`, holding its entries:
 
 A fragment's entries belong to the version of the commit that added it to
 `main`. The `<major>.<minor>/<version>.json` files hold the entries of the
-versions from before versions came from git, and the curated write-ups.
+versions from before versions came from git, and the curated write-ups of
+Stable versions published before write-ups took their version from git.
 
 `new`, `improved`, and `fixed` entries are public; `internal` records a change
 that should not be announced. Messages state the user outcome directly and do
@@ -68,10 +69,14 @@ a version's file, then its fragments by name, each as written.
 A version published as Stable carries its curated write-up as `release`: a
 `summary` and lists of `added`, `changed`, `fixed`, `security`, `removed`, and
 `upgrading` items. An item is text, or `{ "text": …, "platforms": [...] }`. A
-new Stable release adds its write-up as a version file holding only
-`release`, named for the version of the commit that adds it. A write-up may be
-written or edited at any time. A Stable release publishes it on GitHub and in
-Sparkle; other releases list the entries after their channel's cursor.
+new Stable release is the pull request that adds its write-up as
+`Documentation/ReleaseNotes/stable/<slug>.json`, holding only `release`. Like
+a fragment, it belongs to the version of the commit that merges it, and the
+release workflow publishes that merge commit as Stable once a reviewer
+approves, so it never needs renaming when `main` moves. A pull request adds at
+most one write-up, and the check rejects a new write-up named for a version. A
+write-up may be edited at any time. A Stable release publishes it on GitHub
+and in Sparkle; other releases list the entries after their channel's cursor.
 Successful publications keep the per-channel cursors in the workflow-owned
 `updates` branch and advance only the selected channel in the same commit as
 its signed appcast.
@@ -81,7 +86,7 @@ pull request that changes app code without adding a fragment, that changes,
 moves or deletes an existing entry, that adds entries anywhere but a new
 fragment, or that changes `Config/Version.xcconfig` without opening a new
 release line. Documentation, Markdown and the repository's own tooling
-(`.github/`, `Scripts/` outside `Scripts/control-plane/`, `ci_scripts/`) need
+(`.github/`, `Scripts/` outside `Scripts/control-plane/`) need
 no fragment. Check a branch's committed changes, or the working notes, with:
 
 ```sh
@@ -166,8 +171,8 @@ again in full on the macOS runner of the Chromium host build, or of the iOS
 build when a change skips the Mac builds. The suite covers release workflow,
 version, release-note publication, public-source, and CloudKit environment
 contracts. These tests do not build the app; they need Python 3.11 or newer,
-Git, zsh, `patch` and a C++ compiler, and the version and Xcode Cloud guard
-tests also need macOS `plutil`.
+Git, zsh, `patch` and a C++ compiler, and the version guard tests also need
+macOS `plutil`.
 
 `Scripts/check-public-source.py` separately inspects the exact Git index and
 rejects coding-assistant instructions or state, machine-local editor files,

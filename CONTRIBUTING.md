@@ -44,7 +44,7 @@ published Mac app also packages a prebuilt Chromium engine; see
 [`CrestEngines/Chromium/README.md`](CrestEngines/Chromium/README.md) before
 changing engine inputs.
 
-`project.yml` is authoritative, and `Crest.xcodeproj` is generated from it and not tracked (only its `Package.resolved` and the Xcode Cloud manifest are). Do not change target membership or build settings in Xcode, because the next `mise run bootstrap` replaces those changes.
+`project.yml` is authoritative, and `Crest.xcodeproj` is generated from it and not tracked (only its `Package.resolved` is). Do not change target membership or build settings in Xcode, because the next `mise run bootstrap` replaces those changes.
 
 ## Validation
 
@@ -171,12 +171,12 @@ python3 Scripts/release_note_catalog.py --pull-request origin/main
 
 Keep commits focused and use a Conventional Commit subject such as
 `refactor(settings): adopt native split navigation`. Commit subjects remain
-useful development history, but release copy comes from the release notes. The
-release commit of a Stable version adds that version's curated write-up as a
-file holding only `release`, named for the commit's version
-(`Documentation/ReleaseNotes/<major>.<minor>/<version>.json`), and receives an
-annotated `vX.Y.Z` tag; an App Store release receives an `ios-vX.Y.Z` tag. Do
-not invent historical release tags.
+useful development history, but release copy comes from the release notes. A
+Stable release is the pull request that adds its curated write-up as
+`Documentation/ReleaseNotes/stable/<slug>.json`, holding only `release`; its
+merge commit takes the version git gives it and the release workflow tags it
+`vX.Y.Z`. An App Store release receives an `ios-vX.Y.Z` tag, which a workflow
+pushes once the version is live. Do not invent historical release tags.
 
 ## Developer Certificate of Origin
 

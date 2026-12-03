@@ -94,11 +94,12 @@ has the details.
   the merge.
 - Swift, native core, and packaging changes reuse the published engine and
   need no new one.
-- The core links a prebuilt content filter the same way:
-  `CrestCore/native/ContentFilter/artifact.lock.json` names it, and a change to
-  that crate or its build recipe needs a maintainer to publish a new
-  `content-filter-<key>` release, as its README describes. Say so in the pull
-  request too.
+- The core links a prebuilt content filter by key:
+  `CrestCore/native/ContentFilter/artifact.lock.json` names it. A change to
+  that crate or its build recipe runs `content_filter.py lock` and commits the
+  lock; the `Content filter` workflow builds and publishes the new
+  `content-filter-<key>` release in the merge queue, as its README describes.
+  Say in the pull request that the content filter changed.
 
 ## Test retention and cleanup
 

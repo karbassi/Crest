@@ -1,10 +1,15 @@
 name: Publish Windows release
 
-# The opt-in Development release publishes Setup beside the Mac build and adds
-# its Ed25519 signature to the Windows Development feed on the updates branch.
+# The opt-in Windows release publishes Setup beside the Mac build of every
+# channel and adds its Ed25519 signature to the channel's Windows feed on the
+# updates branch: appcast-development-windows.xml for Development, and
+# appcast-windows.xml, which Stable and Nightly share as on the Mac.
 on:
   workflow_call:
     inputs:
+      channel:
+        required: true
+        type: string
       source_sha:
         required: true
         type: string
@@ -35,6 +40,9 @@ jobs:
     environment: production
     env:
       PYTHONUTF8: "1"
+      # Setup links only a content filter the Content filter workflow attested.
+      CREST_CONTENT_FILTER_ATTESTATION: require
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +54,7 @@ jobs:
         with:
           asset_base: ${{ inputs.asset_base }}
           build_number: ${{ inputs.build_number }}
+          channel: ${{ inputs.channel }}
           marketing_version: ${{ inputs.marketing_version }}
           certificate: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
           certificate_password: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
@@ -87,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ inputs.asset_base }}
           RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
-          RELEASE_CHANNEL: development
+          RELEASE_CHANNEL: ${{ inputs.channel }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           RELEASE_VERSION: ${{ inputs.marketing_version }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
@@ -105,7 +114,14 @@ jobs:
           }
           installer_name="Installer-${RELEASE_ASSET_BASE}-windows-x64.exe"
           installer="$(cygpath -u "$RUNNER_TEMP")/crest-windows/out/$installer_name"
-          feed=appcast-development-windows.xml
+          # Stable keeps every build in its feed, as the Mac's does; the
+          # prerelease channels keep their newest.
+          case "$RELEASE_CHANNEL" in
+            development) feed=appcast-development-windows.xml; maximum_versions=1 ;;
+            nightly) feed=appcast-windows.xml; maximum_versions=1 ;;
+            stable) feed=appcast-windows.xml; maximum_versions=0 ;;
+            *) echo "No Windows feed for the $RELEASE_CHANNEL channel." >&2; exit 1 ;;
+          esac
           updates="$(cygpath -u "$RUNNER_TEMP")/crest-windows/updates"
           git init --initial-branch=updates "$updates"
           git -C "$updates" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
@@ -126,7 +142,7 @@ jobs:
               --channel "$RELEASE_CHANNEL" \
               --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer_name}" \
               --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" \
-              --maximum-versions 1 || return 1
+              --maximum-versions "$maximum_versions" || return 1
             git -C "$updates" add "$feed" || return 1
             if git -C "$updates" diff --cached --quiet; then return 0; fi
             git -C "$updates" commit -m "chore(updates): publish ${RELEASE_TAG} for Windows" || return 1

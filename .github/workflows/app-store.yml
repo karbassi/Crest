@@ -2,10 +2,33 @@ name: App Store archive
 run-name: App Store • ${{ inputs.platform }} • ${{ github.ref_name }}
 
 # Archives Crest for App Store Connect and uploads the iPhone and iPad build
-# to TestFlight. It replaces the manual Xcode Cloud workflow and keeps its
-# guards: manual start, Crest's own repository, a submission-supported Xcode,
-# the exact commit, and an archive whose version is the one git gives it.
+# to TestFlight. It replaced the Xcode Cloud workflow and keeps its guards:
+# Crest's own repository, a submission-supported Xcode, the exact commit, and
+# an archive whose version is the one git gives it. Every Stable release calls
+# it once the Mac app is published, and a reviewer of the app-store
+# environment approves the upload. A maintainer can also start it by hand.
+# Submitting a build for review stays a step in App Store Connect.
 on:
+  workflow_call:
+    inputs:
+      platform:
+        description: The apps to archive
+        required: false
+        default: ios
+        type: string
+      upload:
+        description: Upload the iPhone and iPad build to App Store Connect
+        required: false
+        default: true
+        type: boolean
+      source_sha:
+        description: The commit the caller publishes
+        required: true
+        type: string
+      build_number:
+        description: The caller's build number, which App Store Connect gets offset like a run number
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       platform:
@@ -26,10 +49,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: crest-app-store
-  cancel-in-progress: false
-
 jobs:
   preflight:
     name: Resolve App Store build
@@ -42,6 +61,7 @@ jobs:
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
 
       - name: Resolve version, build number, and platforms
@@ -49,6 +69,7 @@ jobs:
         shell: bash
         env:
           BUILD_OFFSET: ${{ vars.CREST_APP_STORE_BUILD_OFFSET }}
+          CALLER_BUILD_NUMBER: ${{ inputs.build_number }}
           PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
@@ -69,12 +90,22 @@ jobs:
 
           # App Store Connect accepts only a build number above every build
           # already uploaded for the version. The offset keeps this workflow's
-          # run numbers above the last Xcode Cloud CI_BUILD_NUMBER.
+          # numbers above the last Xcode Cloud CI_BUILD_NUMBER. A Stable
+          # release passes its Mac build number, which only rises and starts
+          # above any run number this workflow reaches by hand.
           if [[ ! "$BUILD_OFFSET" =~ ^[0-9]+$ ]]; then
             printf 'Set the CREST_APP_STORE_BUILD_OFFSET repository variable above the last Xcode Cloud build number.\n' >&2
             exit 1
           fi
-          build_number="$((BUILD_OFFSET + GITHUB_RUN_NUMBER))"
+          if [[ -n "$CALLER_BUILD_NUMBER" ]]; then
+            if [[ ! "$CALLER_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+              printf 'The caller passed build number %s, which is not a whole number.\n' "$CALLER_BUILD_NUMBER" >&2
+              exit 1
+            fi
+            build_number="$((BUILD_OFFSET + CALLER_BUILD_NUMBER))"
+          else
+            build_number="$((BUILD_OFFSET + GITHUB_RUN_NUMBER))"
+          fi
 
           ios='{"platform":"ios","scheme":"CrestMobile","destination":"generic/platform=iOS","signs":true}'
           # The Mac app ships through Developer ID only, so its archive is
@@ -100,7 +131,11 @@ jobs:
     needs: preflight
     runs-on: xcode-27
     timeout-minutes: 120
+    # Its reviewers approve every upload, by hand or after a Stable release.
     environment: app-store
+    concurrency:
+      group: crest-app-store-${{ matrix.platform }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.preflight.outputs.matrix) }}
@@ -110,6 +145,9 @@ jobs:
       SCHEME: ${{ matrix.scheme }}
       DESTINATION: ${{ matrix.destination }}
       SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+      # The archive links only a content filter the Content filter workflow attested.
+      CREST_CONTENT_FILTER_ATTESTATION: require
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

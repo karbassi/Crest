@@ -1,73 +1,72 @@
 name: Content filter
 
-# The core links a prebuilt content filter that a maintainer publishes once per
-# key (Scripts/control-plane/publish-content-filter.py). This rebuilds it from
-# source, so the published archive is shown to hold what the sources compile to,
-# and on main it requires that archive to be published.
+# The core links a prebuilt content filter, released once per key as
+# `content-filter-<key>`. This builds every family's archive on hosted runners
+# whenever the lock's key has no release yet, and in the merge queue or on main
+# publishes them, each with a `.sha256` manifest and a build-provenance
+# attestation, so a change to the filter needs no maintainer. The required
+# `Content filter` check holds a merge until the merged key is published. It
+# never commits: a bot commit on main would shift the versions git derives.
+#
+# There is no paths filter, since a required check must report on every pull
+# request; a run whose key is already published finishes in seconds.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - CrestCore/native/ContentFilter/**
-      - Scripts/control-plane/content_filter.py
-      - Scripts/control-plane/content_filter_recipe.py
-      - Scripts/control-plane/input_key.py
-      - Scripts/control-plane/fetch-content-filter.py
-      - Scripts/control-plane/publish-content-filter.py
-      - .github/workflows/content-filter.yml
+  merge_group:
   push:
     branches: [main]
-    paths:
-      - CrestCore/native/ContentFilter/**
-      - Scripts/control-plane/content_filter.py
-      - Scripts/control-plane/content_filter_recipe.py
-      - Scripts/control-plane/input_key.py
-      - Scripts/control-plane/fetch-content-filter.py
-      - Scripts/control-plane/publish-content-filter.py
-      - .github/workflows/content-filter.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: content-filter-${{ github.ref }}
-  cancel-in-progress: true
+  group: content-filter-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  rebuild:
-    name: Rebuild the content filter from source
-    # A draft pull request waits until it is ready for review.
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: xcode-27
-    timeout-minutes: 30
+  key:
+    name: Content filter key
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.key.outputs.tag }}
+      state: ${{ steps.key.outputs.state }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Compare every Apple library with the lock
-        run: python3 Scripts/control-plane/content_filter.py build --check --family apple
+      - name: Check that the lock names the sources' key
+        run: python3 Scripts/control-plane/content_filter.py lock --check
 
-      - name: Test the content filter
-        working-directory: CrestCore/native/ContentFilter
-        run: cargo test --release --locked
-
-      - name: Require the locked archive to be published
+      - name: Look for the key's release
+        id: key
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            python3 Scripts/control-plane/content_filter.py published
-          else
-            python3 Scripts/control-plane/content_filter.py published --require
-          fi
+          set -euo pipefail
+          echo "tag=$(python3 Scripts/control-plane/content_filter.py tag)" >> "$GITHUB_OUTPUT"
+          echo "state=$(python3 Scripts/control-plane/content_filter.py published --state)" >> "$GITHUB_OUTPUT"
 
-  # The Windows libraries are built on Windows, as the Apple ones are on a Mac.
-  rebuild-windows:
-    name: Rebuild the Windows content filter from source
-    runs-on: blacksmith-4vcpu-windows-2025
-    timeout-minutes: 30
+  build:
+    name: Build the ${{ matrix.family }} content filter
+    needs: key
+    # A draft pull request waits until it is ready for review.
+    if: needs.key.outputs.state == 'missing' && !github.event.pull_request.draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: apple
+            runner: xcode-27
+          - family: windows
+            runner: blacksmith-4vcpu-windows-2025
+          - family: linux
+            runner: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     env:
       PYTHONUTF8: "1"
     steps:
@@ -75,5 +74,99 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Compare every Windows library with the lock
-        run: py -3 Scripts/control-plane/content_filter.py build --check --family windows
+      - uses: ./.github/actions/setup-mise
+        with:
+          tools: python rust
+
+      - name: Test the content filter
+        if: matrix.family != 'windows'
+        working-directory: CrestCore/native/ContentFilter
+        run: cargo test --release --locked
+
+      - name: Build the ${{ matrix.family }} archive
+        shell: bash
+        run: python Scripts/control-plane/content_filter.py build --family "${{ matrix.family }}" --output "$RUNNER_TEMP/content-filter"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: content-filter-${{ matrix.family }}
+          path: ${{ runner.temp }}/content-filter
+          if-no-files-found: error
+          retention-days: 7
+
+  # Only code that reached the merge queue or main publishes; a pull request's
+  # run builds and stops.
+  publish:
+    name: Publish the content filter
+    needs: [key, build]
+    if: >-
+      needs.key.outputs.state == 'missing' && needs.build.result == 'success' &&
+      (github.event_name == 'merge_group' || github.ref == 'refs/heads/main')
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    concurrency:
+      group: content-filter-publish-${{ needs.key.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: content-filter-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/content-filter
+
+      - name: Attest every archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/content-filter/*.zip
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Scripts/control-plane/publish-content-filter.py --archives "$RUNNER_TEMP/content-filter"
+
+  # The required check. A pull request passes once every family builds; the
+  # merge queue and main pass only once the key is published.
+  published:
+    name: Content filter
+    needs: [key, build, publish]
+    if: always()
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require the merged key to be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          KEY_RESULT: ${{ needs.key.result }}
+          STATE: ${{ needs.key.outputs.state }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          if [[ "$KEY_RESULT" != success ]]; then
+            echo "The lock does not name the sources' key, or the release could not be read." >&2
+            exit 1
+          fi
+          if [[ "$STATE" == published ]]; then
+            python3 Scripts/control-plane/content_filter.py published
+          elif [[ "$EVENT_NAME" == pull_request ]]; then
+            if [[ "$BUILD_RESULT" != success && ! ( "$DRAFT" == true && "$BUILD_RESULT" == skipped ) ]]; then
+              echo "Every family must build before the merge queue publishes the content filter." >&2
+              exit 1
+            fi
+            echo "Every family builds; the merge queue publishes the content filter."
+          else
+            python3 Scripts/control-plane/content_filter.py published --require
+          fi

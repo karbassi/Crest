@@ -2,21 +2,21 @@
 
 The content filter is Brave's adblock engine behind Crest's C interface,
 compiled from CrestCore/native/ContentFilter. Contributors and release builds
-download it prebuilt, so none of them needs Rust: a maintainer builds it with
-the pinned toolchain, `build` records the archive's and every library's digest
-in the lock, and `publish-content-filter.py` publishes it once per key. The key
-hashes everything compiled into it: the crate and its lock file, the pinned
-toolchain and the build recipe, `content_filter_recipe.py`. This file, the key,
-the lock and the command line, is not hashed, so editing it needs no new
-archive. `build --check` rebuilds from source and compares each library with
-the lock, which is how CI shows the published archive holds what the sources
-compile to.
+download it prebuilt, so none of them needs Rust. The key hashes everything
+compiled into it: the crate and its lock file, the pinned toolchain and the
+build recipe, `content_filter_recipe.py`. This file, the key, the lock and the
+command line, is not hashed, so editing it needs no new archive.
+
+The lock names only the key, which `lock` rewrites. The `Content filter`
+workflow builds every family's archive on hosted runners and publishes them as
+the key's one release, each with a `.sha256` manifest and a build-provenance
+attestation, so no maintainer builds or uploads it by hand. Builds that
+download an archive check it against both.
 
 Each platform family (Apple, Windows, Linux) has an archive of its own under
 the same key, built on that family's own host: a Mac cannot link MSVC
 libraries and Windows cannot build Apple ones. `build` builds the family of
-the machine it runs on and records it beside the families already locked for
-the same key; every family is one more asset of the key's one release.
+the machine it runs on.
 
 It runs under the Python 3.9 that Xcode's build phases find.
 """
@@ -27,7 +27,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import repository  # noqa: E402
@@ -67,39 +66,35 @@ def asset_name(key: str, family: str) -> str:
 
 
 def read_lock(repo: Path = REPOSITORY) -> dict:
-    """The lock, with every family's archive under `archives`. A lock written
-    before families existed describes the Apple archive alone."""
-    lock = json.loads((repo / LOCK).read_text())
-    if "archives" not in lock:
-        lock = {"key": lock["key"], "archives": {"apple": {name: lock[name] for name in ("archive", "sha256", "files")}}}
-    return lock
+    """The lock: the key the committed sources hash to. A lock from before the
+    workflow published the filter also listed each archive's digests, which
+    nothing reads now."""
+    return {"key": json.loads((repo / LOCK).read_text())["key"]}
 
 
-def family_archive(lock: dict, family: str):
-    """The family's locked archive, or None when it is not built for the key."""
-    return lock["archives"].get(family)
+def checksum_name(key: str, family: str) -> str:
+    """The `.sha256` manifest published beside the family's archive."""
+    return f"{asset_name(key, family)}.sha256"
+
+
+def checksum_text(digest: str, archive: str) -> str:
+    return f"{digest}  {archive}\n"
 
 
 def build(repo: Path, output: Path, family: str) -> dict:
-    """Builds every library of `family` into its archive in `output`.
-    Answers the lock entry that describes the archive."""
-    return package(repo, output / asset_name(artifact_key(repo), family), family)
-
-
-def record(entry: dict, family: str, key: str, repo: Path = REPOSITORY) -> dict:
-    """The lock with `family` built for `key`. Other families built for the
-    same key stay; those locked for an older key are dropped, since their
-    libraries no longer match the sources."""
-    lock = read_lock(repo)
-    archives = lock["archives"] if lock["key"] == key else {}
-    return {"key": key, "archives": {**archives, family: entry}}
-
-
-def write_lock(lock: dict, repo: Path = REPOSITORY):
-    archives = dict(sorted(lock["archives"].items()))
+    """Builds every library of `family` into its archive in `output`, beside
+    the archive's `.sha256` manifest. Answers what the archive holds."""
+    key = artifact_key(repo)
+    entry = package(repo, output / asset_name(key, family), family)
     # Path.write_text takes no newline before Python 3.10.
+    with (output / checksum_name(key, family)).open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(checksum_text(entry["sha256"], entry["archive"]))
+    return entry
+
+
+def write_lock(key: str, repo: Path = REPOSITORY):
     with (repo / LOCK).open("w", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps({"key": lock["key"], "archives": archives}, indent=2) + "\n")
+        stream.write(json.dumps({"key": key}, indent=2) + "\n")
 
 
 NOTICES = "ThirdParty/ContentFilter-LICENSES.txt"
@@ -152,9 +147,9 @@ def notices(repo: Path = REPOSITORY) -> str:
     return heading + "\n\n" + ("\n\n" + "=" * 78 + "\n\n").join(sections) + "\n"
 
 
-def published(repository: str, lock: dict) -> bool:
-    """Whether every archive the lock names is released and complete."""
-    result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release_tag(lock['key'])}"],
+def published(repository: str, key: str) -> bool:
+    """Whether every family's archive and manifest is released under `key`."""
+    result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release_tag(key)}"],
                             capture_output=True, text=True)
     if result.returncode:
         if "(HTTP 404)" in result.stderr:
@@ -162,8 +157,8 @@ def published(repository: str, lock: dict) -> bool:
         raise SystemExit(f"Cannot inspect the content filter release: {result.stderr.strip()}")
     release = json.loads(result.stdout)
     names = {item["name"] for item in release.get("assets", []) if item.get("state") == "uploaded"}
-    expected = {name for entry in lock["archives"].values() for name in (entry["archive"], f"{entry['archive']}.sha256")}
-    return not release.get("draft") and lock["key"] in (release.get("body") or "") and expected <= names
+    expected = {name for family in FAMILY_HOSTS for name in (asset_name(key, family), checksum_name(key, family))}
+    return not release.get("draft") and key in (release.get("body") or "") and expected <= names
 
 
 def main():
@@ -171,16 +166,19 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for field in ("key", "tag", "asset"):
         commands.add_parser(field)
-    build_command = commands.add_parser("build", help="Build one family's libraries from source and update the lock")
-    build_command.add_argument("--output", type=Path, help="Where the archive goes (default: the crate's target/)")
+    lock_command = commands.add_parser("lock", help=f"Write the sources' key to {LOCK}")
+    lock_command.add_argument("--check", action="store_true", help="Fail when the lock names another key")
+    build_command = commands.add_parser("build", help="Build one family's archive and manifest from source")
+    build_command.add_argument("--output", type=Path,
+                               help="Where the archive goes (default: the crate's target/artifact)")
     build_command.add_argument("--family", choices=sorted(FAMILY_HOSTS),
                                help="The family to build (default: this machine's)")
-    build_command.add_argument("--check", action="store_true",
-                               help="Compare the rebuilt libraries with the lock instead of rewriting it")
     commands.add_parser("notices", help=f"Rewrite {NOTICES} from the crates Cargo.lock resolves")
-    published_command = commands.add_parser("published", help="Say whether the locked archive is released")
+    published_command = commands.add_parser("published", help="Say whether the locked key is released")
     published_command.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", repository.REPOSITORY))
     published_command.add_argument("--require", action="store_true", help="Fail when it is not")
+    published_command.add_argument("--state", action="store_true",
+                                   help="Print only `published` or `missing`, for a workflow to read")
     args = parser.parse_args()
 
     if args.command == "notices":
@@ -188,11 +186,26 @@ def main():
         print(f"Wrote {NOTICES} for {len(crates())} crates.")
         return
     if args.command == "published":
-        lock = read_lock()
-        ready = published(args.repository, lock)
-        print(f"{release_tag(lock['key'])}: {'published' if ready else 'not published'}")
+        key = read_lock()["key"]
+        ready = published(args.repository, key)
+        if args.state:
+            print("published" if ready else "missing")
+        else:
+            print(f"{release_tag(key)}: {'published' if ready else 'not published'}")
         if args.require and not ready:
-            raise SystemExit("Publish the content filter with publish-content-filter.py before this merges")
+            raise SystemExit("The Content filter workflow publishes it in the merge queue, or once the change "
+                             "reaches main")
+        return
+    if args.command == "lock":
+        key, locked = artifact_key(), read_lock()["key"]
+        if not args.check:
+            write_lock(key)
+            print(f"{LOCK} names {key[:16]}.")
+        elif locked != key:
+            raise SystemExit(f"{LOCK} names key {locked[:16]}, but the sources hash to {key[:16]}: run "
+                             "`python Scripts/control-plane/content_filter.py lock` and commit the lock")
+        else:
+            print(f"{LOCK} names the sources' key, {key[:16]}.")
         return
 
     if args.command in ("key", "tag", "asset"):
@@ -201,25 +214,8 @@ def main():
         return
     family = args.family or host_family()
     output = args.output or REPOSITORY / CRATE / "target/artifact"
-    if not args.check:
-        key = artifact_key()
-        entry = build(REPOSITORY, output, family)
-        write_lock(record(entry, family, key))
-        print(f"Built {entry['archive']} (sha256 {entry['sha256']}) and updated {LOCK}.")
-        return
-    recorded = read_lock()
-    if recorded["key"] != artifact_key():
-        raise SystemExit(f"{LOCK} names key {recorded['key'][:16]}, but the sources hash to "
-                         f"{artifact_key()[:16]}: run `mise run filter:build` on each family's host and commit the lock")
-    locked = family_archive(recorded, family)
-    if locked is None:
-        raise SystemExit(f"{LOCK} has no {family} archive for this key: run `mise run filter:build` on {FAMILY_HOSTS[family]}")
-    with tempfile.TemporaryDirectory(prefix="crest-content-filter-") as temporary:
-        rebuilt = build(REPOSITORY, Path(temporary), family)
-    differing = sorted(name for name, digest in rebuilt["files"].items() if locked["files"].get(name) != digest)
-    if differing or set(rebuilt["files"]) != set(locked["files"]):
-        sys.exit("The sources do not compile to the locked libraries: " + ", ".join(differing or ["file list"]))
-    print(f"Rebuilt every library of {locked['archive']} from source; each matches the lock.")
+    entry = build(REPOSITORY, output, family)
+    print(f"Built {entry['archive']} (sha256 {entry['sha256']}) in {output}.")
 
 
 if __name__ == "__main__":

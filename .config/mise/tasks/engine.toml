@@ -63,15 +63,20 @@ run = "python Scripts/control-plane/engine-workspace.py build"
 description = "Print the content filter key"
 run = "python Scripts/control-plane/content_filter.py key"
 
+["filter:lock"]
+description = "Write the content filter sources' key to its lock; `--check` fails when the lock names another key"
+usage = 'flag "--check" help="Fail when the lock names another key instead of rewriting it"'
+run = "python Scripts/control-plane/content_filter.py lock{% if usage.check %} --check{% endif %}"
+
 ["filter:build"]
-description = "Build a family's content filter from source (needs Rust) and record it in the lock"
+description = "Build a family's content filter archive and manifest from source (needs Rust)"
 usage = '''
-flag "--check" help="Compare the rebuilt libraries with the lock instead of rewriting it"
 flag "--family <family>" help="The family to build (default: this machine's)" {
   choices "apple" "linux" "windows"
 }
+flag "--output <path>" help="Where the archive goes (default: the crate's target/artifact)"
 '''
-run = "python Scripts/control-plane/content_filter.py build{% if usage.check %} --check{% endif %}{% if usage.family %} --family {{ usage.family }}{% endif %}"
+run = "python Scripts/control-plane/content_filter.py build{% if usage.family %} --family {{ usage.family }}{% endif %}{% if usage.output %} --output {{ usage.output }}{% endif %}"
 
 ["filter:published"]
 description = "Say whether the locked content filter archives are released (needs gh)"

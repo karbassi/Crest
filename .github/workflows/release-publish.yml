@@ -1,14 +1,14 @@
 name: Sign and publish macOS release
 
-# Publish macOS release calls this inside the crest-macos-release queue once
-# its event may publish: a Stable tag, the Nightly schedule, a manual dispatch,
-# or a push to main that merged a pull request. It publishes the commit that
-# event names.
+# Publish macOS release calls this inside its queue once its event may
+# publish: a Stable tag, the Nightly schedule, a manual dispatch, or a push to
+# main that merged a pull request, which is Stable when the pull request added
+# a write-up. It publishes the commit that event names.
 on:
   workflow_call:
     inputs:
       channel:
-        description: The channel a manual dispatch asked for
+        description: The channel a manual dispatch asked for, or stable for a merge that added a write-up
         required: false
         default: ""
         type: string
@@ -27,6 +27,7 @@ jobs:
       asset_base: ${{ steps.release.outputs.asset_base }}
       build_number: ${{ steps.release.outputs.build_number }}
       channel: ${{ steps.release.outputs.channel }}
+      create_tag: ${{ steps.release.outputs.create_tag }}
       marketing_version: ${{ steps.release.outputs.marketing_version }}
       previous_commit: ${{ steps.release.outputs.previous_commit }}
       release_note_marker: ${{ steps.release.outputs.release_note_marker }}
@@ -82,26 +83,25 @@ jobs:
               --minimum "$build_number"
           )"
 
-          # Windows publishes a commit only when what Windows ships changed
-          # since the build its feed offers; a manual run always publishes.
-          windows_feed="$RUNNER_TEMP/crest-published-appcast-development-windows.xml"
-          if git cat-file -e "FETCH_HEAD:appcast-development-windows.xml" 2>/dev/null; then
-            git show "FETCH_HEAD:appcast-development-windows.xml" > "$windows_feed"
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            windows_changed=true
-          else
-            windows_changed="$(python3 Scripts/ci-changed-areas.py --windows-release "$windows_feed")"
-            windows_changed="${windows_changed#windows=}"
-          fi
-          printf 'Windows release: %s\n' "$windows_changed" >> "$GITHUB_STEP_SUMMARY"
-
+          # A Stable release from a merge creates its own tag, since a tag a
+          # workflow pushes with its token starts no other workflow.
+          create_tag=false
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
             channel=stable
           elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             # The caller publishes a push to main only when it is the merge
-            # commit of a pull request merged into main.
+            # commit of a pull request merged into main, and asks for Stable
+            # when that commit adds a write-up, which is checked again here.
             channel=development
+            if [[ "$REQUESTED_CHANNEL" == "stable" ]]; then
+              write_up="$(python3 Scripts/release_note_catalog.py --added-write-up "$source_sha")"
+              if [[ -z "$write_up" ]]; then
+                printf '%s adds no Stable write-up, so it cannot publish Stable.\n' "$short_sha" >&2
+                exit 1
+              fi
+              channel=stable
+              create_tag=true
+            fi
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             channel="$REQUESTED_CHANNEL"
             if [[ "$channel" != "development" && "$channel" != "nightly" ]]; then
@@ -111,6 +111,27 @@ jobs:
           else
             channel=nightly
           fi
+
+          # Windows publishes a commit only when what Windows ships changed
+          # since the build its channel's feed offers. Development reads its
+          # own feed and Nightly shares Stable's, as on the Mac. Stable and a
+          # manual run always publish.
+          if [[ "$channel" == "development" ]]; then
+            windows_feed_name=appcast-development-windows.xml
+          else
+            windows_feed_name=appcast-windows.xml
+          fi
+          windows_feed="$RUNNER_TEMP/crest-published-${windows_feed_name}"
+          if git cat-file -e "FETCH_HEAD:${windows_feed_name}" 2>/dev/null; then
+            git show "FETCH_HEAD:${windows_feed_name}" > "$windows_feed"
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$channel" == "stable" ]]; then
+            windows_changed=true
+          else
+            windows_changed="$(python3 Scripts/ci-changed-areas.py --windows-release "$windows_feed")"
+            windows_changed="${windows_changed#windows=}"
+          fi
+          printf 'Windows release: %s\n' "$windows_changed" >> "$GITHUB_STEP_SUMMARY"
 
           # The version comes from git: the anchor in Config/Version.xcconfig
           # plus the commits on main since it (Scripts/crest_version.py). A
@@ -141,7 +162,15 @@ jobs:
 
           if [[ "$channel" == "stable" ]]; then
             expected_tag="v${marketing_version}"
-            if [[ "$GITHUB_REF_TYPE" != "tag" || "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
+            if [[ "$create_tag" == true ]]; then
+              # A rerun finds the tag its first attempt pushed; any other
+              # commit under the tag is refused.
+              tagged="$(git rev-parse -q --verify "refs/tags/${expected_tag}^{commit}" || true)"
+              if [[ -n "$tagged" && "$tagged" != "$source_sha" ]]; then
+                printf '%s already names %s, not %s.\n' "$expected_tag" "$tagged" "$short_sha" >&2
+                exit 1
+              fi
+            elif [[ "$GITHUB_REF_TYPE" != "tag" || "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
               printf 'Stable releases run from the tag of their version: %s is %s, so its tag is %s.\n' \
                 "$short_sha" "$marketing_version" "$expected_tag" >&2
               exit 1
@@ -225,6 +254,7 @@ jobs:
             printf 'asset_base=%s\n' "$asset_base"
             printf 'build_number=%s\n' "$build_number"
             printf 'channel=%s\n' "$channel"
+            printf 'create_tag=%s\n' "$create_tag"
             printf 'marketing_version=%s\n' "$marketing_version"
             printf 'previous_commit=%s\n' "$previous_commit"
             printf 'release_note_marker=%s\n' "$release_note_marker"
@@ -257,13 +287,39 @@ jobs:
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
 
+  # Stable waits here for a reviewer of the production-stable environment,
+  # once its source validates and its engine is published. The environment
+  # holds no secrets; the release job's own environment does.
+  stable-approval:
+    name: Approve Stable
+    needs: [preflight, validate, engine]
+    if: needs.preflight.outputs.should_publish == 'true' && needs.preflight.outputs.channel == 'stable'
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 5
+    environment: production-stable
+    steps:
+      - name: Record the approval
+        env:
+          RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
+          SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+        run: printf 'Approved Crest Stable %s from %s.\n' "$RELEASE_MARKETING_VERSION" "${SOURCE_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+
   release:
     name: Sign, notarize, and publish
-    needs: [preflight, validate, engine]
-    if: needs.preflight.outputs.should_publish == 'true'
+    needs: [preflight, validate, engine, stable-approval]
+    if: >-
+      !cancelled() && needs.preflight.outputs.should_publish == 'true' &&
+      needs.validate.result == 'success' && needs.engine.result == 'success' &&
+      (needs.stable-approval.result == 'success' ||
+      (needs.stable-approval.result == 'skipped' && needs.preflight.outputs.channel != 'stable'))
     runs-on: xcode-27
     timeout-minutes: 180
     environment: production
+    env:
+      # The release links only a content filter the Content filter workflow
+      # attested.
+      CREST_CONTENT_FILTER_ATTESTATION: require
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -521,6 +577,7 @@ jobs:
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
+          CREATE_TAG: ${{ needs.preflight.outputs.create_tag }}
           PREVIOUS_COMMIT: ${{ needs.preflight.outputs.previous_commit }}
           RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
           RELEASE_NOTE_MARKER: ${{ needs.preflight.outputs.release_note_marker }}
@@ -597,6 +654,16 @@ jobs:
               --asset "$checksum_asset" \
               --asset "$symbols_asset"
           else
+            # A Stable release from a merge tags its commit as a maintainer's
+            # tag would: annotated, named for its version. A rerun reuses the
+            # tag the preflight found on this commit.
+            if [[ "$CREATE_TAG" == "true" ]] \
+                && ! git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git tag -a "$RELEASE_TAG" "$SOURCE_SHA" -m "Crest ${RELEASE_MARKETING_VERSION}"
+              git push origin "refs/tags/${RELEASE_TAG}"
+            fi
             release_arguments=(
               "$RELEASE_TAG"
               "$installer_asset"
@@ -670,7 +737,6 @@ jobs:
             | shasum -a 256 -c -
           tar -xf "$sparkle_root/Sparkle-${sparkle_version}.tar.xz" -C "$sparkle_root"
 
-          retry_github git fetch origin updates
           # Each composition reads its own signed feed. A WebKit-only copy of
           # Crest reads the -webkit feed, which offers the same Crest installer
           # so that copy updates into the dual-engine app.
@@ -702,38 +768,68 @@ jobs:
               exit 1
             fi
           }
-          generate_feed "$appcast_filename" "$installer_name" "$feed_source"
-          generate_feed "$webkit_appcast_filename" "$installer_name" "$feed_source-webkit"
-
-          git -C "$updates_checkout" init --initial-branch=updates
-          git -C "$updates_checkout" remote add origin \
-            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           authorization_header="$(git config --get "http.${GITHUB_SERVER_URL}/.extraheader")"
-          git -C "$updates_checkout" config \
-            "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
+
+          # Stable publishes in a queue of its own, so another release may
+          # push the updates branch while this one writes it. Each attempt
+          # starts again from the branch as it is, and a push it raced tries
+          # again from there.
+          publish_feeds() {
+            rm -rf "$feed_source" "$feed_source-webkit" "$updates_checkout"
+            mkdir -p "$feed_source" "$updates_checkout"
+            git fetch origin updates
+            generate_feed "$appcast_filename" "$installer_name" "$feed_source"
+            generate_feed "$webkit_appcast_filename" "$installer_name" "$feed_source-webkit"
+
+            git -C "$updates_checkout" init --initial-branch=updates
+            git -C "$updates_checkout" remote add origin \
+              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+            git -C "$updates_checkout" config \
+              "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
+            git -C "$updates_checkout" fetch --depth=1 origin updates
+            git -C "$updates_checkout" checkout -B updates FETCH_HEAD
+            cp \
+              "$feed_source/${appcast_filename}" \
+              "$updates_checkout/${appcast_filename}"
+            cp "$feed_source-webkit/${webkit_appcast_filename}" "$updates_checkout/${webkit_appcast_filename}"
+            printf '%s\n' \
+              '# Crest software updates' \
+              '' \
+              'This branch is written by the production release workflow. Its signed stable, nightly, and development appcasts point only to notarized assets in GitHub Releases.' \
+              > "$updates_checkout/README.md"
+            python3 Scripts/release_note_publication.py advance \
+              --state "$updates_checkout/$release_note_state_filename" \
+              --channel "$RELEASE_CHANNEL" \
+              --output "$updates_checkout/$release_note_state_filename"
+            git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md "$release_note_state_filename"
+            git -C "$updates_checkout" config user.name "github-actions[bot]"
+            git -C "$updates_checkout" config user.email \
+              "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$updates_checkout" commit \
+              -m "chore(updates): publish ${RELEASE_TAG}"
+            git -C "$updates_checkout" push origin HEAD:updates
+          }
+
+          delay=2
+          for attempt in 1 2 3 4 5 6; do
+            # A subshell outside any condition keeps errexit, so any failing
+            # step ends the attempt.
+            set +e
+            ( set -e; publish_feeds )
+            published=$?
+            set -e
+            if [[ "$published" == 0 ]]; then
+              break
+            fi
+            if [[ "$attempt" == 6 ]]; then
+              print -u2 "Could not publish the feeds to the updates branch."
+              exit 1
+            fi
+            print -u2 "Publishing the feeds failed; trying again from the updates branch in ${delay} seconds."
+            sleep "$delay"
+            delay=$((delay * 2))
+          done
           unset authorization_header
-          retry_github git -C "$updates_checkout" fetch --depth=1 origin updates
-          git -C "$updates_checkout" checkout -B updates FETCH_HEAD
-          cp \
-            "$feed_source/${appcast_filename}" \
-            "$updates_checkout/${appcast_filename}"
-          cp "$feed_source-webkit/${webkit_appcast_filename}" "$updates_checkout/${webkit_appcast_filename}"
-          printf '%s\n' \
-            '# Crest software updates' \
-            '' \
-            'This branch is written by the production release workflow. Its signed stable, nightly, and development appcasts point only to notarized assets in GitHub Releases.' \
-            > "$updates_checkout/README.md"
-          python3 Scripts/release_note_publication.py advance \
-            --state "$updates_checkout/$release_note_state_filename" \
-            --channel "$RELEASE_CHANNEL" \
-            --output "$updates_checkout/$release_note_state_filename"
-          git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md "$release_note_state_filename"
-          git -C "$updates_checkout" config user.name "github-actions[bot]"
-          git -C "$updates_checkout" config user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$updates_checkout" commit \
-            -m "chore(updates): publish ${RELEASE_TAG}"
-          retry_github git -C "$updates_checkout" push origin HEAD:updates
 
       - name: Remove generated release data
         if: always()
@@ -747,18 +843,51 @@ jobs:
             "$RUNNER_TEMP/Sparkle-2.9.6" \
             -depth -delete 2>/dev/null || true
 
+  # A Stable release uploads the iPhone and iPad build of the same commit to
+  # App Store Connect once the Mac app is published, after a reviewer of the
+  # app-store environment approves. Submitting it for review stays a step in
+  # App Store Connect.
+  app-store:
+    name: Upload to App Store Connect
+    needs: [preflight, release]
+    if: needs.preflight.outputs.should_publish == 'true' && needs.preflight.outputs.channel == 'stable'
+    uses: ./.github/workflows/app-store.yml
+    permissions:
+      contents: read
+    secrets: inherit
+    with:
+      platform: ios
+      upload: true
+      source_sha: ${{ needs.preflight.outputs.source_sha }}
+      build_number: ${{ needs.preflight.outputs.build_number }}
+
+  # The Windows engine for the commit, built on the Windows builder when its
+  # key has none yet, while the Mac app builds.
+  windows-engine:
+    name: Prepare Windows Chromium engine
+    needs: preflight
+    if: >-
+      needs.preflight.outputs.should_publish == 'true' && needs.preflight.outputs.windows_changed == 'true'
+      && vars.CREST_WINDOWS_RELEASES == 'true'
+    uses: ./.github/workflows/windows-engine.yml
+    permissions:
+      contents: write
+    with:
+      source_sha: ${{ needs.preflight.outputs.source_sha }}
+
   # Crest for Windows joins the same release once the Mac app published it,
-  # with its own feed beside the Mac's on the updates branch. It waits for
-  # the repository variable until Windows builds ship.
+  # on every channel, with its own feeds beside the Mac's on the updates
+  # branch. It waits for the repository variable until Windows builds ship.
   windows:
     name: Publish for Windows
-    needs: [preflight, release]
+    needs: [preflight, release, windows-engine]
     if: >-
-      needs.preflight.outputs.should_publish == 'true' && needs.preflight.outputs.channel == 'development'
+      needs.preflight.outputs.should_publish == 'true'
       && needs.preflight.outputs.windows_changed == 'true' && vars.CREST_WINDOWS_RELEASES == 'true'
     uses: ./.github/workflows/windows-release.yml
     secrets: inherit
     with:
+      channel: ${{ needs.preflight.outputs.channel }}
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       build_number: ${{ needs.preflight.outputs.build_number }}
       marketing_version: ${{ needs.preflight.outputs.marketing_version }}

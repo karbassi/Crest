@@ -689,6 +689,8 @@ the build has nothing left to do. It uploads the zipped `Chromium.app`, checksum
 and provenance into a draft, then publishes `chromium-engine-<key>` only when all
 uploads succeed. Published artifacts are never overwritten.
 
+A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish-chromium-engine.py --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
+
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
 and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change
 confined to those needs only the Windows engine, and a change to a shared input
@@ -705,7 +707,13 @@ python Scripts/control-plane/publish-chromium-engine.py --host win-x64 --source 
 
 where `<source>` is what `mise run engine:source` prints there. The
 `Prepare Windows Chromium engine` workflow runs the same steps on the
-registered builder, which sets `CREST_CHROMIUM_WORKSPACE`.
+registered builder, which sets `CREST_CHROMIUM_WORKSPACE`, once the
+`CHROMIUM_WINDOWS_CI_ENABLED` variable is `true`. It builds and publishes a
+missing engine on every push to main that changes an engine input, and when a
+Windows release finds its commit's engine missing; a manual run from main
+builds the pinned engine and publishes it only when asked. Like the Mac's
+builder, it runs only main's code or a Stable tag on it, never a pull
+request's.
 
 It makes the same checks, with the output holding exactly the lock's and the
 host's performance arguments, then zips the runtime files Crest's Windows
@@ -735,5 +743,4 @@ subsequent user channel choices remain respected. Keep those final experimental
 feeds available so installations that update later can still make the transition.
 Development build numbers exceed every published channel and feed.
 Merging a PR into main publishes the development release from the merge commit. Chromium maintenance
-also targets main and opens upstream updates as draft PRs, whose engines a maintainer publishes
-before merging.
+also targets main and opens upstream updates as draft PRs, whose candidate engines the merge publishes.

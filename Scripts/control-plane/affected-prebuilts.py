@@ -86,7 +86,7 @@ import json, sys
 from pathlib import Path
 root = Path(sys.argv[1]); sys.path.insert(0, str(root / "Scripts/control-plane"))
 import content_filter
-print(json.dumps({"key": content_filter.artifact_key(root), "families": sorted(content_filter.read_lock(root)["archives"])}))
+print(content_filter.artifact_key(root))
 """
 
 
@@ -124,25 +124,20 @@ def engine(base: str, hosts):
 def content(base: str):
     commit = merge_base(base)
     before = commit_keys(commit, FILTER_INPUTS, FILTER_KEY)
-    before = json.loads(before) if before else {"key": None, "families": []}
     key = content_filter.artifact_key()
-    lock = content_filter.read_lock()
-    families = sorted(set(before["families"]) | set(lock["archives"]))
+    locked = content_filter.read_lock()["key"]
     print(f"Content filter key, {base} (merge base {commit[:12]}) and this checkout:")
-    if before["key"] == key:
+    if before == key:
         print(f"  {key[:16]}  unchanged, published with the base")
         return
-    print(f"  {key[:16]}  changed from {before['key'][:16] if before['key'] else 'no content filter'}: "
+    print(f"  {key[:16]}  changed from {before[:16] if before else 'no content filter'}: "
           f"needs {content_filter.release_tag(key)}")
-    for family in families:
-        built = lock["key"] == key and family in lock["archives"]
-        print(f"  {family:<8} {'locked' if built else 'not locked'}: "
-              f"{content_filter.asset_name(key, family)}, built on {content_filter.FAMILY_HOSTS[family]}")
-    if lock["key"] != key:
-        print(f"{content_filter.LOCK} names {lock['key'][:16]}: run `mise run filter:build` on each family's host "
-              "and commit the lock, then a maintainer publishes it before the merge.")
-    else:
-        print("A maintainer publishes it before the merge (CrestCore/native/ContentFilter/README.md).")
+    for family in sorted(content_filter.FAMILY_HOSTS):
+        print(f"  {family:<8} {content_filter.asset_name(key, family)}, built on {content_filter.FAMILY_HOSTS[family]}")
+    if locked != key:
+        print(f"{content_filter.LOCK} names {locked[:16]}: run `python Scripts/control-plane/content_filter.py lock` "
+              "and commit the lock.")
+    print("The Content filter workflow builds and publishes it in the merge queue (CrestCore/native/ContentFilter/README.md).")
 
 
 def main():

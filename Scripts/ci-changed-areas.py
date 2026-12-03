@@ -72,14 +72,14 @@ DESKTOP_ONLY = Area(
         ".github/workflows/windows-release.yml",
     ),
 )
-# What only the Apple apps read: their Swift, their project, Xcode Cloud, and
-# the engine sources, which the desktop checks don't build.
+# What only the Apple apps read: their Swift, their project, and the engine
+# sources, which the desktop checks don't build.
 APPLE_ONLY = Area(
     name="Apple only",
     folders=(
         "CrestShared/", "CrestMac/", "CrestMobile/", "CrestMobileTests/", "CrestTests/", "CrestEngines/",
         "CrestNative/", "CrestShareExtension/", "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/",
-        "Crest.xcodeproj/", "Config/", "ci_scripts/",
+        "Crest.xcodeproj/", "Config/",
     ),
     files=("project.yml",),
 )
@@ -94,7 +94,7 @@ NOT_WINDOWS = Area(
     folders=(
         "CrestShared/", "CrestMac/", "CrestMobile/", "CrestMobileTests/", "CrestTests/", "CrestNative/",
         "CrestShareExtension/", "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/", "Crest.xcodeproj/",
-        "Config/", "ci_scripts/", "CrestEngines/Chromium/Apple/", ".github/",
+        "Config/", "CrestEngines/Chromium/Apple/", ".github/",
     ),
     files=("project.yml",),
 )
