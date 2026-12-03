@@ -38,7 +38,7 @@ jobs:
       - uses: ./.github/actions/prepare-apple-build
 
       - name: Build the native core
-        run: CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py
+        run: python3 Scripts/control-plane/mac_core.py
 
       # Ad-hoc signed without entitlements, under a bundle ID of its own, so
       # it needs no signing secrets and the launch can mark setup as done.

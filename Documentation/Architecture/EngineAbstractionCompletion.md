@@ -245,7 +245,7 @@ tear-off placement geometry, drag geometry and default-browser prompt cadence.
 ## Builds and packaging
 
 - The builds are `Crest`, `CrestChromiumUI`, `CrestChromiumUIProduct` and
-  `CrestMobile`, with `dotnet test`, `lint-dotnet.sh` and the C and C++ ABI
+  `CrestMobile`, with `dotnet test`, `mise run lint:dotnet` and the C and C++ ABI
   checks.
 - Review packaging for runtime checks runs
   `Scripts/control-plane/apply-chromium-host.py`, then

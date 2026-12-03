@@ -263,14 +263,10 @@ jobs:
           ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
 
-      - name: Ensure build tools are available
-        run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          command -v rg >/dev/null || brew install ripgrep
-          Scripts/control-plane/install-dotnet.sh
+      - uses: ./.github/actions/setup-mise
 
       - name: Prepare release source
-        run: Scripts/bootstrap.sh
+        run: mise run bootstrap
 
       - name: Build, sign, and notarize
         shell: zsh {0}
@@ -460,7 +456,7 @@ jobs:
           test -d "$engine_root/Chromium.app"
 
           # The native core the UI framework links against, then the framework.
-          CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py --output "$release_root/core"
+          python3 Scripts/control-plane/mac_core.py --output "$release_root/core"
           core_library="$release_root/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
           xcodebuild build \

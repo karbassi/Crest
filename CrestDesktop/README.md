@@ -52,9 +52,9 @@ Open `http://127.0.0.1:5173`. A frame shows only sites that allow being
 framed; the engine contract, page lifecycle and every core rule are the real
 ones.
 
-After changing a contract record, run `Scripts/control-plane/generate-contracts.sh`
-(or `dotnet run --project CrestCore/tools/CrestCore.Generator`), which writes the
-TypeScript models beside the Swift and C++ ones.
+`npm ci` and every core build run the contract generator, which writes the
+untracked TypeScript models beside the Swift and C++ ones. After changing a
+contract record, run `mise run generate`.
 
 ## Style gates
 
@@ -176,9 +176,9 @@ Windows build for verification.
 
 - Visual Studio 2026 with Desktop development with C++, MFC/ATL and the
   Windows 11 SDK 10.0.28000 with its Debugging Tools (Chromium pins that SDK).
-- .NET SDK pinned by `CrestCore/global.json`, Rust through rustup (the content
-  filter), Python 3.11 or newer, Node.js and Git for Windows (which carries GNU
-  patch).
+- [mise](https://mise.jdx.dev) for the .NET SDK pinned by `global.json`,
+  Python and Node.js (`mise install`), Rust through rustup (the content
+  filter), and Git for Windows (which carries GNU patch).
 - Keep the Chromium tree at a short path such as `C:\CrestBuild\cr\src`:
   Windows limits paths to 260 characters unless long paths are enabled.
 

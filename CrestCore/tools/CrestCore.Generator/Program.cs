@@ -63,7 +63,7 @@ internal static class Program {
             string file = Path.Combine(root, output.Key);
             return !File.Exists(file) || File.ReadAllText(file) != output.Value;
         }).Select(output => output.Key).ToList();
-        foreach (var path in stale) Console.Error.WriteLine($"error: {path} is stale. Run Scripts/control-plane/generate-contracts.sh.");
+        foreach (var path in stale) Console.Error.WriteLine($"error: {path} is stale. Run `mise run generate`.");
         if (stale.Count == 0) Console.WriteLine("Contract sources are current.");
         return stale.Count == 0 ? 0 : 1;
     }

@@ -1,0 +1,20 @@
+name: Set up mise
+description: Installs mise and the tools .config/mise/config.toml and global.json pin, and puts them on PATH for later steps.
+
+inputs:
+  tools:
+    description: The tools to install, space-separated, or empty for every pinned tool
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # The checkout's own configuration is the only one a job loads.
+    - name: Trust the repository's mise configuration
+      shell: bash
+      run: echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+
+    - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      with:
+        version: 2026.12.1
+        install_args: ${{ inputs.tools }}

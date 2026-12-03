@@ -160,7 +160,7 @@ with:
 python3 -m unittest discover -s Scripts/Tests
 ```
 
-`Scripts/validate.sh` runs this suite before the app tests. The **Build Crest**
+`mise run validate` runs this suite before the app tests. The **Build Crest**
 workflow runs it on Linux, where the tests that need macOS `plutil` skip, and
 again in full on the macOS runner of the Chromium host build, or of the iOS
 build when a change skips the Mac builds. The suite covers release workflow,

@@ -52,16 +52,10 @@ if [[ "$profile_found" != true ]]; then
 fi
 
 # The same lookup as the Xcode build's core phase (build-apple-core.py).
-dotnet=""
-for candidate in "${CREST_DOTNET:-}" "$(command -v dotnet || true)" \
-  "$HOME/.dotnet/dotnet" /usr/local/share/dotnet/dotnet; do
-  if [[ -n "$candidate" && -x "$candidate" ]]; then
-    dotnet="$candidate"
-    break
-  fi
-done
+dotnet="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import mac_core; print(mac_core.dotnet_path() or "")' \
+  "$repository_root/Scripts/control-plane")"
 if [[ -z "$dotnet" ]]; then
-  print -u2 "Install the SDK in CrestCore/global.json, or run Scripts/control-plane/install-dotnet.sh."
+  print -u2 "Install the SDK global.json pins: run \`mise install\`."
   exit 1
 fi
 

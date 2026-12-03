@@ -39,7 +39,7 @@ def main():
         return
     dotnet = mac_core.dotnet_path()
     if not dotnet:
-        raise RuntimeError("Install the SDK in CrestCore/global.json, or run Scripts/control-plane/install-dotnet.sh")
+        raise RuntimeError("Install the SDK global.json pins: run `mise install`")
     core = repo / "CrestCore"
     # MSBuild imports environment names case-insensitively as project properties.
     # Xcode's TARGETNAME otherwise renames every referenced assembly to Crest.
@@ -56,7 +56,7 @@ def main():
     inputs = [p for folder in ("src", "tools") for p in (core / folder).rglob("*") if p.is_file()
               and not {"bin", "obj"}.intersection(p.relative_to(core).parts)]
     inputs += list((repo / "CrestShared/Infrastructure/Core/Generated").glob("*.swift"))
-    inputs += list(core.glob("Directory.*")) + [core / "global.json", Path(__file__).resolve(),
+    inputs += list(core.glob("Directory.*")) + [repo / "global.json", Path(__file__).resolve(),
                                                repo / "Scripts/control-plane/package-apple-core.py",
                                                repo / "Scripts/control-plane/mac_core.py"]
     # The content filter library the core links: the one its lock names, or

@@ -116,7 +116,7 @@ A fixed set of kinds is one type whose static instances define its members. That
 - A shared named string definition is appropriate when an existing public exception or persistence contract must expose a string code; callers still use that definition. Centralize error codes in the project's code lists.
 - LINQ where it helps readability; materialize deferred queries used repeatedly. Add a serialization interface only when multiple models need a real shared contract.
 - Expression-bodied members for simple operations; interpolation for composed text, `StringBuilder` for repeated assembly. Dispose owned resources. `Task`/`Task<T>` with cancellation for async work, `ConfigureAwait(false)` where the caller's context is not needed, no `async void` outside event handlers.
-- XML documentation on public contracts. Run the project linter (CrestCore: `Scripts/control-plane/lint-dotnet.sh`).
+- XML documentation on public contracts. Run the project linter (CrestCore: `mise run lint:dotnet`).
 
 ## Swift
 

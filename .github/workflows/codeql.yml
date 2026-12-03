@@ -25,17 +25,13 @@ jobs:
           languages: swift
           build-mode: manual
 
-      - name: Ensure build tools are available
-        run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          command -v rg >/dev/null || brew install ripgrep
-          Scripts/control-plane/install-dotnet.sh
+      - uses: ./.github/actions/setup-mise
 
       - name: Build analyzed target
         env:
           CREST_ISOLATED_SESSION: "1"
         run: |
-          Scripts/bootstrap.sh
+          mise run bootstrap
           xcodebuild build \
             -project Crest.xcodeproj \
             -scheme Crest \

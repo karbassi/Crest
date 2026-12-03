@@ -98,4 +98,13 @@ CREST_VERSION_REPOSITORY_ROOT="$repository_path" \
 
 echo "Validated manual ${CI_PRODUCT_PLATFORM} archive for ${cloud_commit} from ${repository_url} with ${expected_scheme} on submission-supported Xcode ${xcode_version} (${xcode_build})."
 
-"$repository_path/Scripts/control-plane/install-dotnet.sh"
+# The pinned .NET SDK, through the pinned mise, and the contract sources the
+# tracked Xcode project lists, which the repository does not track.
+mise="$(command -v mise || true)"
+if [ -z "$mise" ]; then
+    mise="$HOME/.local/bin/mise"
+    curl --fail --silent --show-error --location --retry 3 https://mise.run \
+        | MISE_VERSION="v2026.12.1" MISE_INSTALL_PATH="$mise" sh
+fi
+export MISE_TRUSTED_CONFIG_PATHS="$repository_path"
+(cd "$repository_path" && "$mise" install dotnet && "$mise" run generate)

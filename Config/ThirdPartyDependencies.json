@@ -144,6 +144,7 @@
     "zmij 1.0.23": "MIT"
   },
   "developmentTools": {
+    "mise": "MIT",
     "Periphery": "MIT",
     "XcodeGen": "MIT",
     "Rust toolchain": "MIT OR Apache-2.0"
@@ -160,6 +161,7 @@
     "actions/upload-artifact": "MIT",
     "actions/upload-pages-artifact": "MIT",
     "github/codeql-action": "MIT source; CodeQL CLI terms",
+    "jdx/mise-action": "MIT",
     "useblacksmith/checkout": "MIT"
   },
   "helpCenterDirectDependencies": {

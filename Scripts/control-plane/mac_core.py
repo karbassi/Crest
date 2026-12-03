@@ -23,10 +23,21 @@ DEFAULT_OUTPUT = REPOSITORY / "CrestCore/artifacts/mac-core"
 
 
 def dotnet_path():
-    """The .NET SDK the core builds with, or None without one."""
-    candidates = [os.environ.get("CREST_DOTNET"), shutil.which("dotnet"),
+    """The .NET SDK the core builds with, or None without one: mise's pinned
+    SDK first, since Xcode runs build phases without the shell's PATH."""
+    candidates = [os.environ.get("CREST_DOTNET"), mise_dotnet_path(), shutil.which("dotnet"),
                   str(Path.home() / ".dotnet/dotnet"), "/usr/local/share/dotnet/dotnet"]
     return next((p for p in candidates if p and Path(p).is_file()), None)
+
+
+def mise_dotnet_path():
+    """The SDK global.json pins, as mise installed it, or None."""
+    mise = next((p for p in (shutil.which("mise"), str(Path.home() / ".local/bin/mise"),
+                             "/opt/homebrew/bin/mise") if p and Path(p).is_file()), None)
+    if not mise:
+        return None
+    result = subprocess.run([mise, "which", "dotnet"], cwd=REPOSITORY, capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def publish(dotnet, output: Path, architectures=tuple(RUNTIMES), environment=None, cross_checks=False) -> Path:
@@ -66,7 +77,7 @@ def main():
     args = parser.parse_args()
     dotnet = dotnet_path()
     if dotnet is None:
-        sys.exit("Install the SDK in CrestCore/global.json, or run Scripts/control-plane/install-dotnet.sh")
+        sys.exit("Install the SDK global.json pins: run `mise install`")
     library = publish(dotnet, args.output.resolve(), tuple(args.architectures))
     print(library)
 

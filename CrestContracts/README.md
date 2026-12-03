@@ -25,10 +25,12 @@ release's raw defaults values, and the core carries them in; `crest_app_restore`
 puts the recovery checkpoint back while no app has the directory open. Changes the
 core starts itself, such as `Saved` and `StorageFailed`, wait for
 `crest_app_drain` after a payload-free `crest_app_set_wake` callback. Everything but the header itself is
-generated: run `Scripts/control-plane/generate-contracts.sh` after changing a
-contract record to rewrite the core's codec, the Swift models and codec,
-`include/crest_contracts.h` with the tags and the fingerprint, and the C++
-engine codec `include/crest_engine_contract.h`. Source code never spells a wire
+generated: `mise run generate`, which building the core also runs, rewrites
+the core's codec, the Swift models and codec, `include/crest_contracts.h`
+with the tags and the fingerprint, and the C++ engine codec
+`include/crest_engine_contract.h`. Only the engine codec is tracked, because
+the published Chromium engine is keyed on it; commit it with the contract
+change. Source code never spells a wire
 tag. No product code includes `crest_contracts.h` for its tags, since Swift and
 the engine carry their own generated codecs; the tags serve the native ABI
 tests under `tests/`. Likewise the core's codec reads and writes every root in

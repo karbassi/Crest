@@ -115,9 +115,10 @@ page shows, matches them with `if case`.
 namespace, and writes the core's codec, the Swift
 models and codec, the C header with each type's tag and the schema
 fingerprint, and the C++ engine codec. No source spells a wire tag, and no
-model is written twice by hand. Run `Scripts/control-plane/generate-contracts.sh`
-after changing a contract; the lint script and the Apple core build fail while
-the generated files are stale.
+model is written twice by hand. The generated files are not tracked, except the
+engine codec the published Chromium engine is keyed on: every core build, and
+`mise run bootstrap`, writes them, and `mise run lint:dotnet` fails while the
+engine codec is stale.
 
 - A fixed set is a sealed class whose static instances carry their data, their
   `[Localized]` titles and any rule that differs by member. Swift receives a
@@ -859,9 +860,9 @@ URL.
 
 ## Build workflow
 
-Install the .NET SDK pinned by `CrestCore/global.json`, Xcode and XcodeGen.
-Regenerate `Crest.xcodeproj` with `xcodegen generate` after changing
-`project.yml`.
+Install Xcode and mise, then run `mise install` for the .NET SDK pinned by
+`global.json`, XcodeGen and the other tools. Regenerate `Crest.xcodeproj` with
+`mise run bootstrap` after changing `project.yml`.
 
 The `Crest` and `CrestMobile` targets build and embed their core from source.
 `Scripts/control-plane/build-apple-core.py` selects the runtime for the
@@ -869,12 +870,12 @@ destination, uses Release NativeAOT for Debug and Release apps, and caches it
 under the build's products directory. No managed runtime is required on the
 user's device. `CREST_CORE_LIBRARY_DIR` or `CREST_CORE_FRAMEWORK_DIR` overrides
 use a previously published library, which must match the checked-out
-contracts. CI installs the pinned SDK through
-`Scripts/control-plane/install-dotnet.sh`; local builds find `dotnet` in
-`PATH`, `~/.dotnet` or the standard macOS location, or through `CREST_DOTNET`.
+contracts. CI installs the pinned SDK through mise; local builds use mise's
+pinned `dotnet`, which Xcode's build phases cannot find on their own `PATH`,
+then `dotnet` in `PATH`, `~/.dotnet` or the standard macOS location, or
+`CREST_DOTNET` ahead of all of them.
 
-For core-only development, run `dotnet test tests/CrestCore.Tests` from
-`CrestCore`, and `Scripts/control-plane/lint-dotnet.sh`. The C and C++ ABI
+For core-only development, run `mise run test:core` and `mise run lint:dotnet`. The C and C++ ABI
 checks, `CrestContracts/tests/native_abi.c` and `engine_abi.cc`, run against
 the published library. `Scripts/control-plane/build-experiment.sh
 /absolute/new/path/CrestNativeCore.app` runs the managed and native checks and

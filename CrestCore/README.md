@@ -45,6 +45,6 @@ source files. File-scoped namespaces remain stable across folders so native
 callers do not need new type names.
 
 The repository `.editorconfig` controls C# layout, including same-line opening
-braces. Run `Scripts/control-plane/lint-dotnet.sh` and the .NET tests before
+braces. Run `mise run lint:dotnet` and `mise run test:core` before
 committing changes. App-code commits also need a patch version and a release
 note entry as described in the repository instructions.

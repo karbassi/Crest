@@ -50,7 +50,8 @@ LocalAuthentication, Security, SwiftUI, and WebKit.
 ## Development and release tooling
 
 Crest's source tree is generated with MIT-licensed
-[XcodeGen](https://github.com/yonaskolb/XcodeGen). The optional dead-code audit
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), and contributors and CI
+install the pinned toolchain with MIT-licensed [mise](https://mise.jdx.dev). The optional dead-code audit
 uses MIT-licensed [Periphery](https://github.com/peripheryapp/periphery). The
 content filter is compiled with the MIT- and Apache-2.0-licensed
 [Rust](https://www.rust-lang.org/) toolchain its crate pins; contributors and
@@ -59,7 +60,8 @@ only when the crate's sources differ from its published lock. These tools are no
 redistributed with Crest.
 
 The GitHub workflows use pinned MIT-licensed actions from `actions/*`,
-including `actions/setup-dotnet` for the core, and the MIT-licensed source in
+including `actions/setup-dotnet` for the core, the MIT-licensed
+`jdx/mise-action` for the pinned toolchain, and the MIT-licensed source in
 `github/codeql-action`. The CodeQL CLI downloaded by that action is
 subject to GitHub's CodeQL terms and is used only as a hosted source-analysis
 service; it is not part of Crest's distributed app or source. The license audit

@@ -1,0 +1,19 @@
+# Crest's pinned tools. Run `mise trust` and `mise install` once per clone,
+# then `mise run bootstrap`; `mise tasks` lists the rest, defined in tasks.toml.
+
+min_version = "2026.9.0"
+
+[settings]
+# global.json is the .NET pin for mise, the SDK and setup-dotnet alike. mise
+# reads it only from the directory it starts in, so it sits at the root.
+idiomatic_version_file_enable_tools = ["dotnet"]
+
+[task_config]
+includes = [".config/mise/tasks.toml"]
+
+[tools]
+node = "24.23.0"
+python = "3.13.18"
+ripgrep = "16.0.0"
+# Crest.xcodeproj is tracked; a different XcodeGen rewrites its schemes.
+"aqua:yonaskolb/XcodeGen" = { version = "2.46.0", os = ["macos"] }

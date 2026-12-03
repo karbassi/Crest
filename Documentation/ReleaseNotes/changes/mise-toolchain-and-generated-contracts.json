@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "mise-toolchain-and-generated-contracts",
+      "category": "internal",
+      "message": "Builds generate the contract sources instead of tracking them, and mise pins the toolchain and runs the setup and check tasks that replace the shell scripts."
+    }
+  ]
+}

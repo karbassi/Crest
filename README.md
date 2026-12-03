@@ -151,13 +151,13 @@ Requirements:
 
 - Apple silicon Mac
 - Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-- .NET SDK pinned by `CrestCore/global.json`, installable with `Scripts/control-plane/install-dotnet.sh`
+- [mise](https://mise.jdx.dev), which installs the pinned .NET SDK, XcodeGen and the other tools
 
 ```bash
 git clone https://github.com/crest-browser/Crest.git
 cd Crest
-Scripts/bootstrap.sh
+mise trust && mise install
+mise run bootstrap
 open Crest.xcodeproj
 ```
 
@@ -198,7 +198,7 @@ publication, and verification contracts.
 
 ```bash
 Scripts/validate-identity.sh
-Scripts/validate.sh
+mise run validate
 Scripts/validate-cache-hygiene.sh
 ```
 

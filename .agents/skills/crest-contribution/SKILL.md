@@ -15,8 +15,10 @@ remain the base contract.
 ## Before you start
 
 1. Read `CONTRIBUTING.md` and `AGENTS.md` at the repository root.
-2. Run `Scripts/bootstrap.sh` once per clone. It generates the Xcode project
-   and verifies this skill is linked for Claude Code.
+2. Run `mise install` and `mise run bootstrap` once per clone, and
+   `mise run bootstrap` again after pulling. It generates the untracked
+   contract sources and the Xcode project, and verifies this skill is linked
+   for Claude Code.
 3. Work from the issue or the maintainer's description. Keep the pull request
    to that one outcome.
 4. Someone who isn't a vetted contributor can have only one pull request
@@ -57,7 +59,7 @@ type you touch. The rules that matter most:
   pull request never carries a repository-wide reformatting pass.
 - **Formatters and builds.** Before finishing, run
   `Scripts/check-swift-format.sh` for Swift changes,
-  `Scripts/control-plane/lint-dotnet.sh` for CrestCore changes, the desktop
+  `mise run lint:dotnet` for CrestCore changes, the desktop
   interface's gates (below) for TypeScript and Svelte changes, and build the
   affected targets.
 

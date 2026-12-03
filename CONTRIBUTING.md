@@ -26,17 +26,12 @@ r/CrestBrowser and Discord.
 
 ## Local setup
 
-1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets.
-2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-3. Install the .NET SDK pinned by `CrestCore/global.json`, for example with
-   `Scripts/control-plane/install-dotnet.sh`.
-4. Use Python 3.11 or later for the Chromium and release tools. Check that
-   `python3 --version` resolves to that interpreter.
-5. Install [ripgrep](https://github.com/BurntSushi/ripgrep) for the script
-   test suite, and Node.js 20 or later if you build the Help Center in
-   `HelpCenter/`. `swift-format` ships with Xcode; the checks call it through
-   `xcrun`.
-6. Run `Scripts/bootstrap.sh` from the repository root.
+1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets. `swift-format` ships with Xcode; the checks call it through `xcrun`.
+2. Install [mise](https://mise.jdx.dev). It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, ripgrep and XcodeGen in `.config/mise/config.toml`.
+3. From the repository root, run `mise trust`, then `mise install`.
+4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
+
+`mise tasks` lists the other tasks, defined in `.config/mise/tasks.toml`.
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
@@ -53,7 +48,7 @@ changing engine inputs.
 
 ## Validation
 
-Run `Scripts/validate-identity.sh` after product metadata or persistent identifier changes. Run `Scripts/validate-cache-hygiene.sh` after building or testing, and run `Scripts/validate.sh` for the macOS and iOS unit gates. The validation script reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
+Run `Scripts/validate-identity.sh` after product metadata or persistent identifier changes. Run `Scripts/validate-cache-hygiene.sh` after building or testing, and run `mise run validate` for the macOS and iOS unit gates. The validation task reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
 
 For desktop interface changes, run `npm run typecheck` and `npm run build` in
 `CrestDesktop/ui`, and `dotnet test` for the core it links.

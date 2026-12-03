@@ -88,25 +88,19 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
-      - name: Install the repository shell
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends zsh
-
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: ./.github/actions/setup-mise
         with:
-          global-json-file: CrestCore/global.json
+          tools: dotnet python
 
       - name: Test core contracts
-        working-directory: CrestCore
-        run: dotnet test tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo
+        run: mise run test:core
 
       - name: Build the desktop development bridge
         working-directory: CrestCore
         run: dotnet build ../CrestDesktop/devhost -c Release --nologo
 
       - name: Check core analyzers and code style
-        run: Scripts/control-plane/lint-dotnet.sh
+        run: mise run lint:dotnet
 
       - name: Check architecture boundaries
         run: python3 Scripts/check-architecture.py
@@ -128,13 +122,12 @@ jobs:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: ./.github/actions/setup-mise
         with:
-          global-json-file: CrestCore/global.json
+          tools: dotnet
 
       - name: Test core contracts
-        working-directory: CrestCore
-        run: dotnet test tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo
+        run: mise run test:core
 
       - name: Publish the Native AOT core for win-x64
         shell: pwsh
@@ -157,14 +150,10 @@ jobs:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-
       # Installing runs the contract generator, which writes the TypeScript models.
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: ./.github/actions/setup-mise
         with:
-          global-json-file: CrestCore/global.json
+          tools: node dotnet
 
       - name: Install
         working-directory: CrestDesktop/ui

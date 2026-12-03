@@ -1,0 +1,88 @@
+# Crest's development tasks. Each runs from the repository root unless it
+# names a `dir`.
+#
+# Every task is one command, or a list mise stops at the first failure of, so
+# the same task runs under zsh on a Mac and cmd on Windows. Logic lives in
+# Python under .config/mise/lib. Tasks marked "macOS" need Xcode.
+
+# Contracts -----------------------------------------------------------------
+
+[generate]
+description = "Regenerate the contract codecs and models from CrestCore.Contracts"
+usage = 'flag "--check" help="Fail when a generated file is stale instead of writing it"'
+run = "dotnet run --project CrestCore/tools/CrestCore.Generator --nologo -- --root . {% if usage.check %}--check{% endif %}"
+
+# Setup ---------------------------------------------------------------------
+
+[bootstrap]
+description = "Generate the contracts, link the contribution skill and, on macOS, generate Crest.xcodeproj"
+depends = ["generate"]
+run = [
+  "python .config/mise/lib/link_skill.py",
+  "python .config/mise/lib/apple_only.py --skip xcodegen generate",
+  "python .config/mise/lib/apple_only.py --skip Scripts/check-version.sh",
+  "python .config/mise/lib/apple_only.py --skip Scripts/validate-identity.sh",
+  "python .config/mise/lib/apple_only.py --skip Scripts/validate-cache-hygiene.sh",
+]
+
+# Checks --------------------------------------------------------------------
+
+["lint:dotnet"]
+description = "Check the core's analyzers, style and whitespace, and that the generated contracts are current"
+dir = "{{ config_root }}/CrestCore"
+run = [
+  "dotnet restore tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo",
+  "dotnet restore tools/CrestCore.Generator/CrestCore.Generator.csproj --nologo",
+  "python ../.config/mise/lib/format_dotnet.py src/CrestCore/CrestCore.csproj src/CrestCore.Native/CrestCore.Native.csproj tools/CrestCore.Generator/CrestCore.Generator.csproj tests/CrestCore.Tests/CrestCore.Tests.csproj",
+  { task = "generate --check" },
+]
+
+["lint:swift"]
+description = "macOS: swift-format lint of the changed Swift files, or of the given paths"
+usage = '''
+flag "--base <ref>" help="Also lint Swift files changed since this git ref"
+arg "[paths]" var=#true help="Lint these files instead of the changed ones"
+'''
+run = "python .config/mise/lib/apple_only.py Scripts/check-swift-format.sh {% if usage.base %}--base {{ usage.base }}{% endif %} {% if usage.paths %}-- {{ usage.paths | join(sep=' ') }}{% endif %}"
+
+["test:core"]
+description = "Run the core's contract tests"
+dir = "{{ config_root }}/CrestCore"
+run = "dotnet test tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo"
+
+["test:scripts"]
+description = "Run the Python script tests"
+run = "python -m unittest discover -s Scripts/Tests"
+
+[validate]
+description = "macOS: script tests, bootstrap, then the macOS and iOS test suites"
+depends = ["test:scripts", "bootstrap"]
+run = "python .config/mise/lib/validate_apple.py"
+
+["audit:periphery"]
+description = "macOS: report unused Swift code with Periphery"
+run = "python .config/mise/lib/apple_only.py Scripts/audit-periphery.sh"
+
+# Versions ------------------------------------------------------------------
+
+["version:check"]
+description = "macOS: check Config/Version.xcconfig and the release notes"
+run = "python .config/mise/lib/apple_only.py Scripts/check-version.sh"
+
+["version:set"]
+description = "macOS: open a new release line (maintainers), for example `mise run version:set -- --release 1.2.0`"
+run = "python .config/mise/lib/apple_only.py Scripts/set-version.sh"
+
+# Builds --------------------------------------------------------------------
+
+["install:local-release"]
+description = "macOS: build, sign and install a local Release copy of Crest"
+run = "python .config/mise/lib/apple_only.py Scripts/install-local-macos-release.sh"
+
+["build:experiment"]
+description = "macOS: build the core and check the native contracts against it"
+run = "python .config/mise/lib/apple_only.py Scripts/control-plane/build-experiment.sh"
+
+["build:ios-experiment"]
+description = "macOS: build the iOS core experiment"
+run = "python .config/mise/lib/apple_only.py Scripts/control-plane/build-ios-experiment.sh"
