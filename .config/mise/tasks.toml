@@ -38,12 +38,9 @@ run = [
 ]
 
 ["lint:swift"]
-description = "macOS: swift-format lint of the changed Swift files, or of the given paths"
-usage = '''
-flag "--base <ref>" help="Also lint Swift files changed since this git ref"
-arg "[paths]" var=#true help="Lint these files instead of the changed ones"
-'''
-run = "python .config/mise/lib/apple_only.py Scripts/check-swift-format.sh {% if usage.base %}--base {{ usage.base }}{% endif %} {% if usage.paths %}-- {{ usage.paths | join(sep=' ') }}{% endif %}"
+description = "macOS: swift-format lint of the changed Swift files; pass `--base REF` or `-- PATH ...`"
+# Arguments after `mise run lint:swift --` reach the script as given, quoted.
+run = "python .config/mise/lib/apple_only.py Scripts/check-swift-format.sh"
 
 ["test:core"]
 description = "Run the core's contract tests"
@@ -52,6 +49,9 @@ run = "dotnet test tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo"
 
 ["test:scripts"]
 description = "Run the Python script tests"
+# The tests commit and tag in throwaway repositories, which a signing
+# requirement in the person's own Git configuration would refuse.
+env = { GIT_CONFIG_COUNT = "2", GIT_CONFIG_KEY_0 = "commit.gpgsign", GIT_CONFIG_VALUE_0 = "false", GIT_CONFIG_KEY_1 = "tag.gpgsign", GIT_CONFIG_VALUE_1 = "false" }
 run = "python -m unittest discover -s Scripts/Tests"
 
 [validate]

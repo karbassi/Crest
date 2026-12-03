@@ -244,6 +244,13 @@ targets:
         OTHER_LDFLAGS: '$(inherited) "$(CREST_CORE_LIBRARY_DIR)/CrestCore.Native.dylib"'
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
         SWIFT_EMIT_LOC_STRINGS: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # It compiles the generated contract sources but links a core built
+    # apart from it, so it writes them itself.
+    preBuildScripts:
+      - name: Generate contract sources
+        script: python3 "$SRCROOT/Scripts/control-plane/build-apple-core.py" --contracts-only
+        basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Embed portable control plane
         script: |
@@ -400,6 +407,13 @@ targets:
         OTHER_LDFLAGS: "$(inherited) -framework CrestCoreABI"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
         SWIFT_EMIT_LOC_STRINGS: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # It compiles the generated contract sources but links a core built
+    # apart from it, so it writes them itself.
+    preBuildScripts:
+      - name: Generate contract sources
+        script: python3 "$SRCROOT/Scripts/control-plane/build-apple-core.py" --contracts-only
+        basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Embed portable control plane
         script: |

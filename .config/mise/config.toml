@@ -8,6 +8,10 @@ min_version = "2026.9.0"
 # reads it only from the directory it starts in, so it sits at the root.
 idiomatic_version_file_enable_tools = ["dotnet"]
 
+[hooks]
+# A fresh clone has no contract sources until something generates them.
+postinstall = "mise run generate"
+
 [task_config]
 includes = [".config/mise/tasks.toml"]
 

@@ -24,19 +24,30 @@ DEFAULT_OUTPUT = REPOSITORY / "CrestCore/artifacts/mac-core"
 
 def dotnet_path():
     """The .NET SDK the core builds with, or None without one: mise's pinned
-    SDK first, since Xcode runs build phases without the shell's PATH."""
+    SDK first, since Xcode runs build phases without the shell's PATH. Only a
+    dotnet that has the SDK global.json pins counts."""
     candidates = [os.environ.get("CREST_DOTNET"), mise_dotnet_path(), shutil.which("dotnet"),
                   str(Path.home() / ".dotnet/dotnet"), "/usr/local/share/dotnet/dotnet"]
-    return next((p for p in candidates if p and Path(p).is_file()), None)
+    return next((p for p in candidates if p and Path(p).is_file() and has_pinned_sdk(p)), None)
+
+
+def has_pinned_sdk(dotnet) -> bool:
+    """Whether `dotnet` resolves the SDK global.json pins: in the repository
+    it fails when it has none that the pin's roll-forward accepts."""
+    return subprocess.run([dotnet, "--version"], cwd=REPOSITORY, capture_output=True).returncode == 0
 
 
 def mise_dotnet_path():
-    """The SDK global.json pins, as mise installed it, or None."""
+    """The SDK global.json pins, as mise installed it, or None. A checkout
+    mise doesn't trust yet says so, since its SDK is otherwise skipped."""
     mise = next((p for p in (shutil.which("mise"), str(Path.home() / ".local/bin/mise"),
                              "/opt/homebrew/bin/mise") if p and Path(p).is_file()), None)
     if not mise:
         return None
     result = subprocess.run([mise, "which", "dotnet"], cwd=REPOSITORY, capture_output=True, text=True)
+    if result.returncode != 0 and "trust" in result.stderr:
+        print(f"warning: mise does not trust {REPOSITORY}; run `mise trust` there to build with its pinned SDK",
+              file=sys.stderr)
     return result.stdout.strip() if result.returncode == 0 else None
 
 

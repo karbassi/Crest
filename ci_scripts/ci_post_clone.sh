@@ -102,9 +102,22 @@ echo "Validated manual ${CI_PRODUCT_PLATFORM} archive for ${cloud_commit} from $
 # tracked Xcode project lists, which the repository does not track.
 mise="$(command -v mise || true)"
 if [ -z "$mise" ]; then
+    mise_version="v2026.12.1"
+    case "$(uname -m)" in
+        arm64) mise_platform="macos-arm64"; mise_sha256="6e4146328883ab8de77476e7944ee8003e623b3eaede36912ade3f2869ee1e58" ;;
+        x86_64) mise_platform="macos-x64"; mise_sha256="e6ffa0c48a63a75238f7ae3acf1a967a46edd7b28b5107cb0b694591ebfed51d" ;;
+        *) fail "No pinned mise for $(uname -m)." ;;
+    esac
+    mise_archive="$(mktemp -d)/mise.tar.gz"
+    curl --fail --silent --show-error --location --retry 3 --output "$mise_archive" \
+        "https://github.com/jdx/mise/releases/download/$mise_version/mise-$mise_version-$mise_platform.tar.gz"
+    echo "$mise_sha256  $mise_archive" | shasum -a 256 -c - >/dev/null \
+        || fail "The mise download does not match its pinned checksum."
+    tar -xzf "$mise_archive" -C "$(dirname "$mise_archive")"
+    mkdir -p "$HOME/.local/bin"
     mise="$HOME/.local/bin/mise"
-    curl --fail --silent --show-error --location --retry 3 https://mise.run \
-        | MISE_VERSION="v2026.12.1" MISE_INSTALL_PATH="$mise" sh
+    mv "$(dirname "$mise_archive")/mise/bin/mise" "$mise"
 fi
-export MISE_TRUSTED_CONFIG_PATHS="$repository_path"
+# Trusting persists, so the Xcode build's core phase finds the same SDK.
+"$mise" trust --quiet "$repository_path/.config/mise/config.toml"
 (cd "$repository_path" && "$mise" install dotnet && "$mise" run generate)

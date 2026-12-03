@@ -89,6 +89,11 @@ class XcodeCloudConfigurationTests(unittest.TestCase):
                 "esac\n"
             )
             fake_git.chmod(0o755)
+            # The guard ends by installing the SDK and generating contracts
+            # through mise; this test covers only the guard.
+            fake_mise = fake_bin / "mise"
+            fake_mise.write_text("#!/bin/sh\nexit 0\n")
+            fake_mise.chmod(0o755)
             environment = os.environ | {
                 "CI_XCODE_CLOUD": "TRUE",
                 "CI_START_CONDITION": "manual",

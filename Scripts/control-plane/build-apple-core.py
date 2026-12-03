@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Build the native core for an Xcode target, reusing that build's derived data."""
+"""Build the native core for an Xcode target, reusing that build's derived data.
+
+With `--contracts-only` it writes only the generated contract sources, for a
+target that compiles them without linking the core. It runs under the system
+Python 3.9 that Xcode's build phases find."""
 
 import fcntl
 import hashlib
@@ -14,8 +18,79 @@ import content_filter  # noqa: E402
 import mac_core  # noqa: E402
 
 
+REPOSITORY = Path(__file__).resolve().parents[2]
+# The contract sources the generator writes, none of them tracked.
+GENERATED_CONTRACTS = (
+    "CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs",
+    "CrestShared/Infrastructure/Core/Generated/CoreContracts.generated.swift",
+    "CrestShared/Infrastructure/Core/Generated/CoreCodec.generated.swift",
+    "CrestContracts/include/crest_contracts.h",
+    "CrestDesktop/ui/packages/contracts/src/contracts.generated.ts",
+)
+# The string catalog the generator reads besides the contract records.
+CATALOG = "CrestShared/Resources/Localizable.xcstrings"
+
+
+def required_dotnet():
+    dotnet = mac_core.dotnet_path()
+    if not dotnet:
+        raise RuntimeError("No .NET SDK matches global.json: run `mise trust` and `mise install` in the repository")
+    return dotnet
+
+
+def dotnet_environment():
+    """The environment the core's dotnet runs under."""
+    # MSBuild imports environment names case-insensitively as project properties.
+    # Xcode's TARGETNAME otherwise renames every referenced assembly to Crest.
+    inherited = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "DEVELOPER_DIR",
+                 "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
+    # The content filter's own settings, and where Rust lives, reach its fetch.
+    inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY", "CARGO_HOME", "RUSTUP_HOME"}
+    environment = {k: v for k, v in os.environ.items()
+                   if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
+    # MSBuild runs the content filter fetch with the Python running this.
+    environment["CrestPython"] = sys.executable
+    return environment
+
+
+def source_files(core: Path):
+    return [p for folder in ("src", "tools") for p in (core / folder).rglob("*") if p.is_file()
+            and not {"bin", "obj"}.intersection(p.relative_to(core).parts)]
+
+
+def generate_contracts():
+    """Writes the contract sources for a target that compiles them without
+    building the core, when the records, the generator or the catalog changed
+    since they were last written here, or one of them is missing."""
+    core = REPOSITORY / "CrestCore"
+    inputs = [p for p in source_files(core)
+              if p.relative_to(REPOSITORY).as_posix() not in GENERATED_CONTRACTS
+              and p.relative_to(core).parts[:2] != ("src", "CrestCore.Native")]
+    inputs += [REPOSITORY / CATALOG, REPOSITORY / "global.json", *core.glob("Directory.*")]
+    digest = hashlib.sha256()
+    for path in sorted(inputs):
+        digest.update(str(path.relative_to(REPOSITORY)).encode())
+        digest.update(path.read_bytes())
+    fingerprint = digest.hexdigest()
+    output = Path(os.environ["BUILT_PRODUCTS_DIR"]) / "CrestCore"
+    output.mkdir(parents=True, exist_ok=True)
+    with (output / ".contracts.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        stamp = output / ".contracts-hash"
+        present = all((REPOSITORY / path).is_file() for path in GENERATED_CONTRACTS)
+        if present and stamp.exists() and stamp.read_text() == fingerprint:
+            print("Contract sources are current")
+            return
+        subprocess.run([required_dotnet(), "run", "--project", "tools/CrestCore.Generator", "--nologo", "--",
+                        "--root", str(REPOSITORY)], cwd=core, env=dotnet_environment(), check=True)
+        stamp.write_text(fingerprint)
+
+
 def main():
-    repo = Path(__file__).resolve().parents[2]
+    if sys.argv[1:] == ["--contracts-only"]:
+        generate_contracts()
+        return
+    repo = REPOSITORY
     platform = os.environ["PLATFORM_NAME"]
     architectures = tuple(os.environ.get("ARCHS", "arm64").split())
     # The Mac builds each architecture its build asks for; iOS builds arm64.
@@ -37,25 +112,17 @@ def main():
             raise RuntimeError(f"Explicit {key} lacks {' '.join(architectures)}: {product}")
         print(f"Using explicitly supplied core: {product}")
         return
-    dotnet = mac_core.dotnet_path()
-    if not dotnet:
-        raise RuntimeError("Install the SDK global.json pins: run `mise install`")
+    dotnet = required_dotnet()
     core = repo / "CrestCore"
-    # MSBuild imports environment names case-insensitively as project properties.
-    # Xcode's TARGETNAME otherwise renames every referenced assembly to Crest.
-    inherited = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "DEVELOPER_DIR",
-                 "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
-    # The content filter's own settings, and where Rust lives, reach its fetch.
-    inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY", "CARGO_HOME", "RUSTUP_HOME"}
-    environment = {k: v for k, v in os.environ.items()
-                   if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
+    environment = dotnet_environment()
     environment["SDKROOT"] = subprocess.check_output(
         ["xcrun", "--sdk", platform, "--show-sdk-path"], text=True).strip()
     version = subprocess.check_output([dotnet, "--version"], cwd=core, env=environment, text=True).strip()
     sdk = subprocess.check_output(["xcrun", "--sdk", platform, "--show-sdk-version"], text=True).strip()
-    inputs = [p for folder in ("src", "tools") for p in (core / folder).rglob("*") if p.is_file()
-              and not {"bin", "obj"}.intersection(p.relative_to(core).parts)]
-    inputs += list((repo / "CrestShared/Infrastructure/Core/Generated").glob("*.swift"))
+    # The generated contract sources are the build's own output, so they are
+    # not inputs; the records and the catalog they come from are.
+    inputs = [p for p in source_files(core) if p.relative_to(repo).as_posix() not in GENERATED_CONTRACTS]
+    inputs += [repo / CATALOG]
     inputs += list(core.glob("Directory.*")) + [repo / "global.json", Path(__file__).resolve(),
                                                repo / "Scripts/control-plane/package-apple-core.py",
                                                repo / "Scripts/control-plane/mac_core.py"]
