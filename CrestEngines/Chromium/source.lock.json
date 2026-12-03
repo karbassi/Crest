@@ -88,7 +88,7 @@
     "is_component_build": false,
     "use_thin_lto": true,
     "chrome_pgo_phase": 2,
-    "symbol_level": 1,
+    "symbol_level": 0,
     "enable_dsyms": false,
     "use_lld": true,
     "enable_precompiled_headers": false,

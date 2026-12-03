@@ -101,7 +101,7 @@
     "is_component_build": false,
     "use_thin_lto": true,
     "chrome_pgo_phase": 0,
-    "symbol_level": 1,
+    "symbol_level": 0,
     "thin_lto_enable_optimizations": true,
     "v8_enable_builtins_optimization": true,
     "use_siso": false
