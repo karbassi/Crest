@@ -15,9 +15,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "lib"), str(Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_engine import ENGINE_HELPER_KINDS, ENGINE_HELPER_NAME, unknown_engine_helpers  # noqa: E402
 import chromium_engine  # noqa: E402
 import chromium_fork  # noqa: E402

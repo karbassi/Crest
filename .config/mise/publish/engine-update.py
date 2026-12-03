@@ -27,9 +27,7 @@ import shutil
 import subprocess
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib"), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from chromium_fork import ENGINE, REPO, read_json, run  # noqa: E402
 import chromium_engine  # noqa: E402
 import release_note_catalog  # noqa: E402

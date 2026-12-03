@@ -24,7 +24,7 @@ If the archive is not published yet and Rust is installed, the library is compil
 
 The key, which `mise run filter key` prints, hashes the crate, its
 `Cargo.lock`, the pinned `rust-toolchain.toml` and the build recipe,
-`.config/prebuilt/content_filter_recipe.py`. Each input is hashed under its
+`.config/mise/lib/content_filter_recipe.py`. Each input is hashed under its
 name, the path it had when it became an input, so moving one only adds it to
 `MOVED_INPUTS` in `content_filter.py` and leaves the key as it was.
 `content_filter.py` itself, the key, the lock and the command line, is not hashed. Any change to an input needs a new archive, which `mise run filter affected` reports against `origin/main`:

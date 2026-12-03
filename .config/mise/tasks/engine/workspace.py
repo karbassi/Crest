@@ -26,13 +26,11 @@ from pathlib import Path
 import subprocess
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "lib"), str(Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
 import chromium_host  # noqa: E402
 
-SCRIPTS = Path(__file__).resolve().parents[4] / ".config/prebuilt"
+SCRIPTS = Path(__file__).resolve().parents[2] / "lib"
 STEPS = {
     "prepare": "prepare-chromium.py",
     "apply": "apply-chromium-host.py",

@@ -16,14 +16,13 @@ import sys
 import tarfile
 import tempfile
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chromium_engine  # noqa: E402
 import content_filter  # noqa: E402
 
 REPO = chromium_engine.REPO
-SCRIPTS = (".config/prebuilt", "Scripts/control-plane", ".config/mise/lib")
+# An earlier base keeps the engine scripts where they were then.
+SCRIPTS = (".config/mise/lib", ".config/prebuilt", "Scripts/control-plane")
 
 
 def git(*args, check=True) -> subprocess.CompletedProcess:

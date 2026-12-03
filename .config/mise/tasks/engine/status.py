@@ -9,9 +9,7 @@ import os
 from pathlib import Path
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "lib"), str(Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_artifact  # noqa: E402
 from chromium_artifact import published_release, release_ready  # noqa: E402
 import chromium_engine  # noqa: E402

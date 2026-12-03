@@ -17,7 +17,11 @@ on:
       - CrestEngines/Chromium/**
       - CrestContracts/include/**
       - CrestCore/native/ContentFilter/include/**
-      - .config/prebuilt/**
+      - .config/mise/lib/input_key.py
+      - .config/mise/lib/prepare-chromium.py
+      - .config/mise/lib/apply-chromium-host.py
+      - .config/mise/lib/configure-chromium.py
+      - .config/mise/lib/build-chromium-baseline.py
       - .config/mise/lib/chromium_*.py
       - .config/mise/tasks/engine/**
       - .config/mise/publish/engine*.py

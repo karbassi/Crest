@@ -71,7 +71,7 @@ def main():
                         help="Write the host's layers' reviewed hashes from a tree no host is installed in")
     args = parser.parse_args()
     source = args.source.resolve()
-    repo = Path(__file__).resolve().parents[2]
+    repo = chromium_host.REPO
     host = repo / "CrestEngines/Chromium"
     host_name = args.host or chromium_host.detected()
     if source == repo or repo in source.parents:

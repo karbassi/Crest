@@ -33,9 +33,7 @@ import urllib.parse
 import urllib.request
 from typing import Optional
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[2] / "lib"), str(pathlib.Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import Version, VersionError, VersionHistory, main_ref  # noqa: E402
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]

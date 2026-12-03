@@ -22,9 +22,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "lib"), str(Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_fork import (ENGINE, REPO, read_json, release_feed, release_notes, release_version,  # noqa: E402
                            select_update, stable_milestone, upstream_releases)
 

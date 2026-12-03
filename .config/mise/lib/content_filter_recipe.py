@@ -19,7 +19,9 @@ import shutil
 import subprocess
 import zipfile
 
-REPOSITORY = Path(__file__).resolve().parents[2]
+from input_key import repository_root
+
+REPOSITORY = repository_root(__file__)
 CRATE = "CrestCore/native/ContentFilter"
 HEADER = "include/crest_content_filter.h"
 # The core's runtime identifiers, each with the Rust target that builds it, the

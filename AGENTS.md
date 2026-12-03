@@ -73,11 +73,11 @@ has the details.
 ## Published Chromium engine
 
 - The release workflows cannot build Chromium; each downloads a prebuilt
-  engine for its host, named by the key `.config/prebuilt/chromium_engine.py`
+  engine for its host, named by the key `.config/mise/lib/chromium_engine.py`
   computes over that host's inputs. Every host shares
   `CrestEngines/Chromium/source.lock.json`, `host-inputs.json`, `Patches/`,
   `Overlay/`, the engine contract headers, and the prepare, apply, configure,
-  and build scripts in `.config/prebuilt/`. Each host adds its own: the
+  and build scripts in `.config/mise/lib/`. Each host adds its own: the
   Mac's `Apple/CrestChromiumHost.h`, and Windows' `Hosts/win-x64.json` with the
   layers it names under `Layers/` (`Desktop`, the desktop shell, and
   `Windows`).

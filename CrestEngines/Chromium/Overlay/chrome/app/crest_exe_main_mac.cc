@@ -52,7 +52,7 @@ void abort_report_np(const char* fmt, ...);
 
 namespace {
 
-// Scripts/control-plane/chromium_fork.py looks for this in every architecture
+// .config/mise/lib/chromium_fork.py looks for this in every architecture
 // of the browser executable. Keep the two spellings identical.
 __attribute__((used)) constexpr char kLaunchSentinel[] = "crest-browser-launch";
 

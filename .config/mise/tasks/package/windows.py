@@ -28,9 +28,7 @@ import shutil
 import subprocess
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[2] / "lib"), str(pathlib.Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 import crest_version
 from windows_update_feed import RELEASE_PUBLIC_KEY
 

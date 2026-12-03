@@ -30,10 +30,10 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 # The scripts a build runs, as repository paths: Xcode's build phases
 # (project.yml), MSBuild's targets (CrestCore) and the App Store archive
 # workflow's guard, which runs version.py before mise. The
-# modules they import from their own folder, .config/mise/lib or
-# .config/prebuilt are found and checked too. A script added to one of
+# modules they import from their own folder or .config/mise/lib are found
+# and checked too. A script added to one of
 # those builds joins this list.
-MODULE_FOLDERS = (REPOSITORY_ROOT / ".config/mise/lib", REPOSITORY_ROOT / ".config/prebuilt")
+MODULE_FOLDERS = (REPOSITORY_ROOT / ".config/mise/lib",)
 ENTRY_POINTS = (
     ".config/mise/tasks/release/app-store-archive.py",
     ".config/mise/tasks/build/apple-core.py",

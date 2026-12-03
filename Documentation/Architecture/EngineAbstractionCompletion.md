@@ -248,7 +248,7 @@ tear-off placement geometry, drag geometry and default-browser prompt cadence.
   `CrestMobile`, with `dotnet test`, `mise run lint:dotnet` and the C and C++ ABI
   checks.
 - Review packaging for runtime checks runs
-  `.config/prebuilt/apply-chromium-host.py`, then
+  `.config/mise/lib/apply-chromium-host.py`, then
   `build-chromium-baseline.py`, then `package/chromium-host.py` in review mode
   with a throwaway user-data directory. Never launch the unbranded Chromium
   build directly, because its keychain item prompts.

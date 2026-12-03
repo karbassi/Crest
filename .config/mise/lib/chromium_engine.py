@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import re
 
-from input_key import input_key, location
+from input_key import input_key, location, repository_root
 
 # Every helper app an engine may contain, by what follows "Chromium Helper" in
 # its name, and whether V8 in it maps executable memory and so needs the JIT
@@ -39,7 +39,7 @@ ENGINE_HELPER_KINDS = {
 MAC = "mac-arm64"
 ENGINE = "CrestEngines/Chromium"
 LAYERS = f"{ENGINE}/Layers"
-REPO = Path(__file__).resolve().parents[2]
+REPO = repository_root(__file__)
 
 # Every engine's inputs, by name: the source, Crest's shared patches and overlay, the
 # contracts the binding compiles against, and the scripts that prepare,
@@ -56,11 +56,11 @@ COMMON_INPUTS = (
     "CrestContracts/include/crest_engine.h",
     "CrestContracts/include/crest_engine_contract.h",
     "CrestCore/native/ContentFilter/include/crest_content_filter.h",
-    "Scripts/control-plane/prepare-chromium.py",
-    "Scripts/control-plane/apply-chromium-host.py",
-    "Scripts/control-plane/configure-chromium.py",
-    "Scripts/control-plane/build-chromium-baseline.py",
-    "Scripts/control-plane/chromium_host.py",
+    ".config/mise/lib/prepare-chromium.py",
+    ".config/mise/lib/apply-chromium-host.py",
+    ".config/mise/lib/configure-chromium.py",
+    ".config/mise/lib/build-chromium-baseline.py",
+    ".config/mise/lib/chromium_host.py",
 )
 HOST_INPUTS = {
     MAC: ("CrestEngines/Chromium/Apple/CrestChromiumHost.h",),
@@ -69,13 +69,7 @@ HOST_INPUTS = {
 # Where an input lives now when it has moved since it became an input, by its
 # name. The key hashes each input under its name, so a move adds an entry here
 # and every host's key, and the engine published under it, stays as it was.
-MOVED_INPUTS = {
-    "Scripts/control-plane/prepare-chromium.py": ".config/prebuilt/prepare-chromium.py",
-    "Scripts/control-plane/apply-chromium-host.py": ".config/prebuilt/apply-chromium-host.py",
-    "Scripts/control-plane/configure-chromium.py": ".config/prebuilt/configure-chromium.py",
-    "Scripts/control-plane/build-chromium-baseline.py": ".config/prebuilt/build-chromium-baseline.py",
-    "Scripts/control-plane/chromium_host.py": ".config/prebuilt/chromium_host.py",
-}
+MOVED_INPUTS = {}
 
 
 def host_layers(host: str = MAC, repo: Path = REPO) -> list[str]:
@@ -221,7 +215,7 @@ def asset_name(key: str, host: str = MAC) -> str:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("field", choices=["key", "tag", "asset"])
-    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--repo", type=Path, default=REPO)
     parser.add_argument("--host", default=MAC, choices=sorted(HOST_INPUTS), help="The engine's host (default: the Mac)")
     args = parser.parse_args()
     key = engine_key(args.repo.resolve(), args.host)

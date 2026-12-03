@@ -50,9 +50,7 @@ import subprocess
 import sys
 from typing import Iterable, Mapping, Optional
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[3] / ".config/prebuilt")]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from crest_version import (  # noqa: E402
     VERSION_FILE_PATH,
     MainCommit,
@@ -86,14 +84,16 @@ NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".
 # the modules they share, shape what ships. The mise tasks that only run them
 # are tooling.
 NOTED_FOLDERS = (
-    ".config/prebuilt/", ".config/mise/publish/", ".config/mise/lib/ublock-resources/",
+    ".config/mise/publish/", ".config/mise/lib/ublock-resources/",
     ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
     ".config/mise/tasks/package/chromium-host.py", ".config/mise/tasks/engine/fork.py",
     ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",
     ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected_prebuilts.py",
     ".config/mise/lib/chromium_artifact.py", ".config/mise/lib/chromium_fork.py", ".config/mise/lib/content_filter.py",
     ".config/mise/tasks/engine/workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
-    ".config/mise/lib/xcode-task.sh", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
+    ".config/mise/lib/xcode-task.sh", ".config/mise/lib/input_key.py", ".config/mise/lib/content_filter_recipe.py",
+    ".config/mise/lib/prepare-chromium.py", ".config/mise/lib/apply-chromium-host.py",
+    ".config/mise/lib/configure-chromium.py", ".config/mise/lib/build-chromium-baseline.py", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
 )
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 

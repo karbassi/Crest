@@ -6,8 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib"),
-                str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import chromium_engine  # noqa: E402
 
 MAC, WINDOWS = chromium_engine.MAC, "win-x64"
@@ -65,7 +64,7 @@ class EngineHostTests(unittest.TestCase):
         # finds its engine under a key no other machine computes.
         self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/app/theme/crest/BRANDING", "COMPANY=Crest\n")
         self.assertEqual(chromium_engine.engine_key(self.repo, WINDOWS),
-                         "eb11641b270ead01105f87fea16e003b78945397ab33540970bb8f1d1d6bf07b")
+                         "e13ee6ba2dbbbf2f4cdce717df7e7e06843e527b1cff21b85cf21dc1473c9e6c")
 
     def test_moving_an_input_keeps_every_key(self):
         # A move that changed the key would leave every host without a

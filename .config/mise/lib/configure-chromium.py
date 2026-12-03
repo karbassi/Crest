@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chromium_host  # noqa: E402
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = chromium_host.REPO
 
 
 def main():

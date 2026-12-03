@@ -16,9 +16,7 @@ import shutil
 import subprocess
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "lib"), str(Path(__file__).resolve().parents[4] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import content_filter  # noqa: E402
 import mac_core  # noqa: E402
 
@@ -140,7 +138,7 @@ def main():
     # its sources compiled while they differ from the lock.
     for name in content_filter.INPUTS + (content_filter.LOCK, ".config/mise/tasks/filter/fetch.py",
                                          ".config/mise/lib/content_filter.py",
-                                         ".config/prebuilt/input_key.py"):
+                                         ".config/mise/lib/input_key.py"):
         path = repo / name
         inputs += [p for p in path.rglob("*") if p.is_file()] if path.is_dir() else [path]
     digest = hashlib.sha256(f"{version}:{platform}:{sdk}:{os.environ.get('DEVELOPER_DIR', '')}:"

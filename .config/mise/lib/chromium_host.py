@@ -16,7 +16,9 @@ import platform
 import shutil
 import subprocess
 
-REPO = Path(__file__).resolve().parents[2]
+from input_key import repository_root  # noqa: E402
+
+REPO = repository_root(__file__)
 ENGINE = REPO / "CrestEngines/Chromium"
 HOSTS = ENGINE / "Hosts"
 MAC = "mac-arm64"

@@ -7,9 +7,8 @@ import argparse
 from pathlib import Path
 import sys
 
-# This file is .config/mise/tasks/engine/key.py; chromium_engine.py stays in
-# .config/prebuilt beside the engine scripts that import it.
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".config/prebuilt"))
+# This file is .config/mise/tasks/engine/key.py.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
 
 

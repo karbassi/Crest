@@ -54,8 +54,8 @@ runs:
         engine_root="$(cygpath -u "$RUNNER_TEMP")/crest-windows/engine"
         mkdir -p "$engine_root"
         python .config/mise/tasks/engine/status.py --require --host win-x64
-        tag="$(python .config/prebuilt/chromium_engine.py tag --host win-x64)"
-        asset="$(python .config/prebuilt/chromium_engine.py asset --host win-x64)"
+        tag="$(python .config/mise/lib/chromium_engine.py tag --host win-x64)"
+        asset="$(python .config/mise/lib/chromium_engine.py asset --host win-x64)"
         if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
             --pattern "$asset" --pattern "${asset}.sha256" --dir "$engine_root"; then
           echo "No Windows Chromium engine is published for this branch's engine sources ($tag)." >&2

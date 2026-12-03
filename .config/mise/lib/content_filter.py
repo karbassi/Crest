@@ -26,9 +26,7 @@ import re
 import subprocess
 import sys
 
-# The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in .config/prebuilt.
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from content_filter_recipe import (  # noqa: E402,F401
     CRATE, DEPLOYMENT_TARGETS, FAMILY_HOSTS, HEADER, MEMBER_DATE, REPOSITORY, TARGETS, cargo, cargo_environment,
     compile_library, host_family, library_name, member, package, runtimes, sha256, target_directory, toolchain)
@@ -42,12 +40,12 @@ INPUT_NAMES = (
     f"{CRATE}/rust-toolchain.toml",
     f"{CRATE}/src",
     f"{CRATE}/include",
-    "Scripts/control-plane/content_filter_recipe.py",
+    ".config/mise/lib/content_filter_recipe.py",
 )
 # Where an input lives now when it has moved since it became an input, by its
 # name. The key hashes each input under its name, so a move adds an entry here
 # and the key, and the archive published under it, stays as it was.
-MOVED_INPUTS = {"Scripts/control-plane/content_filter_recipe.py": ".config/prebuilt/content_filter_recipe.py"}
+MOVED_INPUTS = {}
 # Where each input lives now, which the core's Xcode build watches.
 INPUTS = tuple(location(name, MOVED_INPUTS) for name in INPUT_NAMES)
 

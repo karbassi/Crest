@@ -25,7 +25,7 @@ def main():
     parser.add_argument("--min-free-gib", type=int, default=15)
     args = parser.parse_args()
     root = args.source.resolve()
-    repo = Path(__file__).resolve().parents[2]
+    repo = chromium_host.REPO
     if root == repo or repo in root.parents:
         parser.error("Chromium source and products must be outside the Crest checkout")
     if not (root / args.output / "build.ninja").is_file():

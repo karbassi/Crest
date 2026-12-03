@@ -12,6 +12,20 @@ It runs under the Python 3.9 that Xcode's build phases find.
 import hashlib
 from pathlib import Path
 
+# A file at the root of every checkout.
+ROOT_MARKER = "CrestEngines/Chromium/source.lock.json"
+
+
+def repository_root(start) -> Path:
+    """The checkout holding `start`: the nearest folder above it with the
+    engine's source lock. The scripts the keys hash find the repository this
+    way, not by how deep they sit, so moving one leaves its bytes, and the
+    keys, as they were. Outside a checkout, as when an earlier release's
+    scripts are extracted alone to read its key, it answers `start`'s own
+    folder, and the caller passes the root it means."""
+    here = Path(start).resolve().parent
+    return next((folder for folder in (here, *here.parents) if (folder / ROOT_MARKER).is_file()), here)
+
 
 def location(name: str, moved: dict) -> str:
     """Where the input named `name` lives now, relative to the checkout."""
