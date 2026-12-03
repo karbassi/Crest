@@ -31,8 +31,8 @@ def adopt(workspace, source):
         command = line.split()[0] if line.split() else ""
         if Path(command).name in ("ninja", "autoninja", "clang", "clang++", "rustc"):
             raise ValueError("Wait for active Chromium/compiler processes to finish before adopting the build")
-    workspace.script("prepare-chromium.py", "--source", source, "--verify-only")
-    validation = workspace.script("apply-chromium-host.py", "--source", source, capture=True)
+    workspace.script("prepare", "--source", source, "--verify-only")
+    validation = workspace.script("apply", "--source", source, capture=True)
     if "(after)" not in validation:
         raise ValueError("Adoption requires the current Crest host to be installed")
     for path in (REPO / ENGINE / "Overlay").rglob("*"):

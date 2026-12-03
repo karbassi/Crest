@@ -40,6 +40,9 @@ MAC = "mac-arm64"
 ENGINE = "CrestEngines/Chromium"
 LAYERS = f"{ENGINE}/Layers"
 REPO = repository_root(__file__)
+# The steps that prepare, install the host into, configure and build an
+# engine's source, each a task whose file is an engine input.
+STEPS = {step: f".config/mise/tasks/engine/{step}.py" for step in ("prepare", "apply", "configure", "build")}
 
 # Every engine's inputs, by name: the source, Crest's shared patches and overlay, the
 # contracts the binding compiles against, and the scripts that prepare,
@@ -56,10 +59,7 @@ COMMON_INPUTS = (
     "CrestContracts/include/crest_engine.h",
     "CrestContracts/include/crest_engine_contract.h",
     "CrestCore/native/ContentFilter/include/crest_content_filter.h",
-    ".config/mise/lib/prepare-chromium.py",
-    ".config/mise/lib/apply-chromium-host.py",
-    ".config/mise/lib/configure-chromium.py",
-    ".config/mise/lib/build-chromium-baseline.py",
+    *STEPS.values(),
     ".config/mise/lib/chromium_host.py",
 )
 HOST_INPUTS = {

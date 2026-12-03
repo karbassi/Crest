@@ -21,10 +21,6 @@ on:
       - CrestContracts/include/**
       - CrestCore/native/ContentFilter/include/**
       - .config/mise/lib/input_key.py
-      - .config/mise/lib/prepare-chromium.py
-      - .config/mise/lib/apply-chromium-host.py
-      - .config/mise/lib/configure-chromium.py
-      - .config/mise/lib/build-chromium-baseline.py
       - .config/mise/lib/chromium_*.py
       - .config/mise/tasks/engine/**
       - .config/mise/publish/engine*.py
@@ -115,19 +111,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $source = Join-Path $env:CREST_CHROMIUM_WORKSPACE "$($key.Substring(0,16))/src"
           if (-not (Test-Path $source)) {
-            py -3 .config/mise/lib/prepare-chromium.py --source $source --downloads "$env:CREST_CHROMIUM_WORKSPACE/downloads"
+            py -3 .config/mise/tasks/engine/prepare.py --source $source --downloads "$env:CREST_CHROMIUM_WORKSPACE/downloads"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           [IO.File]::AppendAllText($env:GITHUB_ENV, "ENGINE_SOURCE=$source`n")
-          py -3 .config/mise/lib/apply-chromium-host.py --source $source --apply
+          py -3 .config/mise/tasks/engine/apply.py --source $source --apply
       - name: Configure performance build
         if: steps.recheck.outputs.ready != 'true'
         shell: powershell
-        run: py -3 .config/mise/lib/configure-chromium.py --source $env:ENGINE_SOURCE --configuration performance
+        run: py -3 .config/mise/tasks/engine/configure.py --source $env:ENGINE_SOURCE --configuration performance
       - name: Build Chromium
         if: steps.recheck.outputs.ready != 'true'
         shell: powershell
-        run: py -3 .config/mise/lib/build-chromium-baseline.py --source $env:ENGINE_SOURCE --jobs $env:JOBS
+        run: py -3 .config/mise/tasks/engine/build.py --source $env:ENGINE_SOURCE --jobs $env:JOBS
       - name: Verify and package engine
         if: steps.recheck.outputs.ready != 'true'
         shell: powershell

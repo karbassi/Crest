@@ -227,8 +227,8 @@ class UpdatePlanTests(unittest.TestCase):
             root = Path(temporary)
             repo, workspace = root / "repo", root / "workspace"
             (repo / "CrestEngines/Chromium").mkdir(parents=True)
-            (repo / ".config/mise/lib").mkdir(parents=True)
-            (repo / ".config/mise/lib/prepare-chromium.py").write_text("# preparation\n")
+            (repo / ".config/mise/tasks/engine").mkdir(parents=True)
+            (repo / ".config/mise/tasks/engine/prepare.py").write_text("# preparation\n")
             downloads = workspace / "downloads"
             downloads.mkdir(parents=True)
 
@@ -325,8 +325,8 @@ class UpdatePlanTests(unittest.TestCase):
             root = Path(temporary)
             repo, workspace = root / "repo", root / "workspace"
             (repo / ENGINE).mkdir(parents=True)
-            (repo / ".config/mise/lib").mkdir(parents=True)
-            (repo / ".config/mise/lib/prepare-chromium.py").write_text("# preparation\n")
+            (repo / ".config/mise/tasks/engine").mkdir(parents=True)
+            (repo / ".config/mise/tasks/engine/prepare.py").write_text("# preparation\n")
             lock = {"chromium": {"version": "157.0.8103.51"}, "dependencies": [], "cipd": {}, "crestPatches": {}}
             candidate = lock | {"chromium": {"version": "157.0.8103.80"}}
             (repo / ENGINE / "source.lock.json").write_text(json.dumps(lock))

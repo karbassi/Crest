@@ -75,8 +75,8 @@ has the details.
   engine for its host, named by the key `.config/mise/lib/chromium_engine.py`
   computes over that host's inputs. Every host shares
   `CrestEngines/Chromium/source.lock.json`, `host-inputs.json`, `Patches/`,
-  `Overlay/`, the engine contract headers, and the prepare, apply, configure,
-  and build scripts in `.config/mise/lib/`. Each host adds its own: the
+  `Overlay/`, the engine contract headers, and the `engine:prepare`, `engine:apply`,
+  `engine:configure` and `engine:build` tasks with the `chromium_host.py` they import. Each host adds its own: the
   Mac's `Apple/CrestChromiumHost.h`, and Windows' `Hosts/win-x64.json` with the
   layers it names under `Layers/` (`Desktop`, the desktop shell, and
   `Windows`).

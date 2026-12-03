@@ -85,10 +85,10 @@ NOTED_FOLDERS = (
     ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",
     ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected_prebuilts.py",
     ".config/mise/lib/chromium_artifact.py", ".config/mise/lib/chromium_fork.py", ".config/mise/lib/content_filter.py",
-    ".config/mise/tasks/engine/workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
+    ".config/mise/lib/chromium_workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
     ".config/mise/lib/xcode-task.sh", ".config/mise/lib/input_key.py", ".config/mise/lib/content_filter_recipe.py",
-    ".config/mise/lib/prepare-chromium.py", ".config/mise/lib/apply-chromium-host.py",
-    ".config/mise/lib/configure-chromium.py", ".config/mise/lib/build-chromium-baseline.py", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
+    ".config/mise/tasks/engine/prepare.py", ".config/mise/tasks/engine/apply.py",
+    ".config/mise/tasks/engine/configure.py", ".config/mise/tasks/engine/build.py", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
 )
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 

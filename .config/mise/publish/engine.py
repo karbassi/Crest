@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish the locally built Chromium engine for release workflows to download.
 
-Run after `build-chromium-baseline.py` finishes for the current sources. The
+Run after `engine:build` finishes for the current sources. The
 engine is only published when the external tree holds exactly this branch's
 host patch and overlay and its build output is current, so the release that
 downloads it by key compiles against the same engine it was published for.
@@ -110,15 +110,15 @@ def publish(args):
     else:
         if not host_configuration_matches(source, lock, host):
             raise SystemExit(f"Published engines require {host}'s pinned performance configuration in "
-                             f"{HOST_OUTPUT}; run configure-chromium.py --configuration performance")
+                             f"{HOST_OUTPUT}; run engine:configure --configuration performance")
         outputs = [HOST_OUTPUT]
-    run(sys.executable, repo / ".config/mise/lib/prepare-chromium.py", "--source", source, "--verify-only")
+    run(sys.executable, repo / chromium_engine.STEPS["prepare"], "--source", source, "--verify-only")
     key = chromium_engine.engine_key(repo, host)
     tag, asset = chromium_engine.release_tag(key, host), chromium_engine.asset_name(key, host)
     candidate = chromium_engine.candidate_tag(key) if mac else None
 
     # The tree must hold this branch's reviewed patch output and overlay.
-    validation = run(sys.executable, repo / ".config/mise/lib/apply-chromium-host.py",
+    validation = run(sys.executable, repo / chromium_engine.STEPS["apply"],
                      "--source", source, "--host", host, capture_output=True).stdout
     if "(after)" not in validation:
         raise SystemExit("Apply the host to the checkout before publishing: " + validation.strip())
@@ -139,7 +139,7 @@ def publish(args):
     for output in outputs:
         plan = run(args.ninja, "-C", source / output, "-n", "chrome", capture_output=True).stdout
         if "no work to do" not in plan:
-            raise SystemExit(f"The {output} build is not current; run build-chromium-baseline.py first")
+            raise SystemExit(f"The {output} build is not current; run engine:build first")
 
     if mac:
         # The universal engine merges them again here, so it holds exactly what
@@ -231,7 +231,7 @@ HOST_OUTPUT = "out/CrestBaseline"
 
 
 def host_configuration_matches(source, lock, host):
-    """Whether `host`'s output is configured exactly as configure-chromium.py
+    """Whether `host`'s output is configured exactly as engine:configure
     configures a performance build: the lock's arguments and the host's."""
     expected = {**lock["buildArguments"], **chromium_host.profile(host, lock)["performanceBuildArguments"]}
     try:

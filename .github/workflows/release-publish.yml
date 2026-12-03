@@ -510,7 +510,7 @@ jobs:
               --pattern "${engine_asset}.sha256" \
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
-            print -u2 "On the build Mac: apply the host, run build-chromium-baseline.py, then"
+            print -u2 "On the build Mac: apply the host, run engine:build, then"
             print -u2 ".config/mise/publish/engine.py --source <chromium src> --ninja <ninja>."
             exit 1
           fi

@@ -1,4 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Build the workspace's configured Chromium; `--jobs N`, `--output DIR`"
+#MISE raw_args=true
+# Every worktree shares the one Chromium workspace. Without `--source`,
+# chromium_workspace.py fills the source and host in from it.
+#MISE lock="crest-chromium-workspace"
 """Build an externally prepared Chromium baseline without exhausting the host disk."""
 
 import argparse
@@ -10,11 +15,14 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
 
 
 def main():
+    if not any(argument == "--source" or argument.startswith("--source=") for argument in sys.argv[1:]):
+        import chromium_workspace
+        raise SystemExit(chromium_workspace.run("build", sys.argv[1:]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--ninja", help="Ninja to build with (default: the one preparation installed, else PATH's)")

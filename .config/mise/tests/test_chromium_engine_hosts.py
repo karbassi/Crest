@@ -64,7 +64,7 @@ class EngineHostTests(unittest.TestCase):
         # finds its engine under a key no other machine computes.
         self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/app/theme/crest/BRANDING", "COMPANY=Crest\n")
         self.assertEqual(chromium_engine.engine_key(self.repo, WINDOWS),
-                         "e13ee6ba2dbbbf2f4cdce717df7e7e06843e527b1cff21b85cf21dc1473c9e6c")
+                         "35853ed00ddcd6dd14d253485a628261bfad23698beb6ff84be53c61332cd0ca")
 
     def test_moving_an_input_keeps_every_key(self):
         # A move that changed the key would leave every host without a

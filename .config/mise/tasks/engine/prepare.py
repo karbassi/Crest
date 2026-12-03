@@ -1,4 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Prepare the engine's Chromium source in the workspace, or verify a prepared one"
+#MISE raw_args=true
+# Every worktree shares the one Chromium workspace. Without `--source`,
+# chromium_workspace.py fills the source and host in from it.
+#MISE lock="crest-chromium-workspace"
 """Verify the pinned Chromium source archive and prepare a new source directory."""
 
 import argparse
@@ -16,7 +21,7 @@ import time
 import urllib.request
 import zipfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
 
 REPO = chromium_host.REPO
@@ -214,6 +219,9 @@ def fetch_git(repository, revision, destination):
 
 
 def main():
+    if not any(argument == "--source" or argument.startswith("--source=") for argument in sys.argv[1:]):
+        import chromium_workspace
+        raise SystemExit(chromium_workspace.run("prepare", sys.argv[1:]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path, help="New directory for the expanded source")
     parser.add_argument("--downloads", type=Path, help="Shared download cache; required to prepare")
@@ -338,7 +346,7 @@ def main():
     environment = chromium_host.build_environment(host, source)
     run([gn, "gen", "out/CrestBaseline", "--fail-on-unused-args", *chromium_host.gn_arguments(host)], source,
         environment)
-    print("Source prepared. Run build-chromium-baseline.py against it.")
+    print("Source prepared. Run engine:build against it.")
 
 
 if __name__ == "__main__":

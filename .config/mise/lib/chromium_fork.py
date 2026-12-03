@@ -82,7 +82,7 @@ PREPARE_FREE_GIB = 50
 ARCHIVE = "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-{version}-lite.tar.xz"
 CIPD = "https://chrome-infra-packages.appspot.com/prpc/cipd.Repository/ResolveVersion"
 # What gclient sets for a source-archive checkout on this host, as
-# prepare-chromium.py evaluates it. A DEPS below src is read as part of
+# engine:prepare evaluates it. A DEPS below src is read as part of
 # Chromium, not as its own standalone checkout.
 DEPS_HOST = {"host_os": "mac", "host_cpu": "arm64", "checkout_mac": True, "checkout_arm64": True,
              "non_git_source": True}
@@ -203,7 +203,7 @@ def upstream_releases(policy):
 
 def preparation_key(repo, lock):
     inputs = {field: lock[field] for field in PREPARATION_FIELDS}
-    inputs["prepareScript"] = sha256(repo / ".config/mise/lib/prepare-chromium.py")
+    inputs["prepareScript"] = sha256(repo / chromium_engine.STEPS["prepare"])
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
@@ -361,8 +361,9 @@ class Workspace:
         self.source = self.directory / "src"
         self.downloads = self.root / "downloads"
 
-    def script(self, name, *args, capture=False):
-        return run(sys.executable, self.repo / ".config/mise/lib" / name, *args, capture=capture)
+    def script(self, step, *args, capture=False):
+        """Runs engine build `step` (a chromium_engine.STEPS name) with `args`."""
+        return run(sys.executable, self.repo / chromium_engine.STEPS[step], *args, capture=capture)
 
     def prepare(self):
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -372,14 +373,14 @@ class Workspace:
         if marker.exists():
             if read_json(marker)["preparationKey"] != self.key or not (self.source / "out/CrestBaseline/gn").is_file():
                 raise ValueError("Prepared workspace is incomplete or has different inputs")
-            self.script("prepare-chromium.py", "--source", self.source, "--verify-only")
+            self.script("prepare", "--source", self.source, "--verify-only")
         elif self.source.exists() or self.source.with_name("src.partial").exists():
             raise ValueError(f"Incomplete preparation at {self.directory}. Inspect it before removing or resuming it.")
         else:
             if (free := shutil.disk_usage(self.directory).free) < PREPARE_FREE_GIB * 1024**3:
                 raise ValueError(f"A fresh Chromium source preparation needs at least {PREPARE_FREE_GIB} GiB free and "
                                  f"{free // 1024**3} GiB is free; existing builds are retained")
-            self.script("prepare-chromium.py", "--source", self.source, "--downloads", self.downloads)
+            self.script("prepare", "--source", self.source, "--downloads", self.downloads)
             write_json(marker, {"preparationKey": self.key})
 
     def apply_host(self):
@@ -401,7 +402,7 @@ class Workspace:
                     if sha256(destination) != checksum:
                         raise ValueError(f"Locally modified removed overlay: {name}")
                     destination.unlink()
-        self.script("apply-chromium-host.py", "--source", self.source, "--apply")
+        self.script("apply", "--source", self.source, "--apply")
         restore_host_times(self.directory, self.source)
         overlay = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix(): sha256(p)
                    for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
@@ -424,7 +425,7 @@ class Workspace:
                     run(self.source / "buildtools/mac/gn", "gen", architecture["output"], "--fail-on-unused-args",
                         cwd=self.source)
                 else:
-                    self.script("configure-chromium.py", "--source", self.source, "--configuration", "performance",
+                    self.script("configure", "--source", self.source, "--configuration", "performance",
                                 "--cpu", cpu, "--sdk", sdk, "--pgo-profile", profile)
                 if not performance_configuration_matches(self.source, self.lock, sdk, cpu):
                     raise ValueError(f"{architecture['output']}/args.gn contains unpinned overrides; review it before "
@@ -432,7 +433,7 @@ class Workspace:
                 require_overlay_compiled(self.repo, self.source, ninja, architecture["output"])
         for cpu, architecture in architectures.items():
             with timed(timings, f"compile-{cpu}"):
-                self.script("build-chromium-baseline.py", "--source", self.source, "--ninja", ninja,
+                self.script("build", "--source", self.source, "--ninja", ninja,
                             "--jobs", jobs, "--min-free-gib", reserve, "--output", architecture["output"])
         with timed(timings, "universal"):
             browser = universal_engine(self.source, self.lock)
@@ -1484,8 +1485,8 @@ def plan_update(repo, root, version, allow_major=False, report=None):
 
 
 def deps_dependencies(text):
-    """The toolchains a DEPS file has preparation fetch for this host, read as prepare-chromium.py reads them."""
-    spec = importlib.util.spec_from_file_location("prepare_chromium", REPO / ".config/mise/lib/prepare-chromium.py")
+    """The toolchains a DEPS file has preparation fetch for this host, read as engine:prepare reads them."""
+    spec = importlib.util.spec_from_file_location("prepare_chromium", REPO / chromium_engine.STEPS["prepare"])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     with tempfile.TemporaryDirectory(prefix="crest-deps-") as temporary:

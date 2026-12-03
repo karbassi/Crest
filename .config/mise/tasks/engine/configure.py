@@ -1,4 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Configure the workspace's Chromium build: `--configuration development` (default) or `performance`"
+#MISE raw_args=true
+# Every worktree shares the one Chromium workspace. Without `--source`,
+# chromium_workspace.py fills the source and host in from it.
+#MISE lock="crest-chromium-workspace"
 """Select a reproducible configuration in an idle Chromium output.
 
 On the Mac, each architecture the engine ships builds in its own output
@@ -17,13 +22,16 @@ import re
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
 
 REPO = chromium_host.REPO
 
 
 def main():
+    if not any(argument == "--source" or argument.startswith("--source=") for argument in sys.argv[1:]):
+        import chromium_workspace
+        raise SystemExit(chromium_workspace.run("configure", sys.argv[1:]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--configuration", required=True, choices=["development", "performance"])

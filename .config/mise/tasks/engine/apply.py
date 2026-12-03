@@ -1,4 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Check the native host in the workspace's Chromium source; `--apply` installs it, `--record-layers` records its layers"
+#MISE raw_args=true
+# Every worktree shares the one Chromium workspace. Without `--source`,
+# chromium_workspace.py fills the source and host in from it.
+#MISE lock="crest-chromium-workspace"
 """Validate or install Crest's native host overlay into its pinned external Chromium tree.
 
 The host installs the shared patches and overlay, then each layer its
@@ -15,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
 import chromium_host  # noqa: E402
 
@@ -63,6 +68,9 @@ def record_layers(parser, repo: Path, source: Path, host_name: str):
 
 
 def main():
+    if not any(argument == "--source" or argument.startswith("--source=") for argument in sys.argv[1:]):
+        import chromium_workspace
+        raise SystemExit(chromium_workspace.run("apply", sys.argv[1:]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--apply", action="store_true", help="Install after validation; default is read-only")

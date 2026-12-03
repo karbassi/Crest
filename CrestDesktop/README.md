@@ -194,10 +194,10 @@ archive lacks, and its build arguments are in
 machine they run on:
 
 ```sh
-py -3 .config/mise/lib/prepare-chromium.py --source C:\CrestBuild\cr\src --downloads C:\CrestBuild\downloads
-py -3 .config/mise/lib/apply-chromium-host.py --source C:\CrestBuild\cr\src --apply
-py -3 .config/mise/lib/configure-chromium.py --source C:\CrestBuild\cr\src --configuration development
-py -3 .config/mise/lib/build-chromium-baseline.py --source C:\CrestBuild\cr\src --jobs 16
+py -3 .config/mise/tasks/engine/prepare.py --source C:\CrestBuild\cr\src --downloads C:\CrestBuild\downloads
+py -3 .config/mise/tasks/engine/apply.py --source C:\CrestBuild\cr\src --apply
+py -3 .config/mise/tasks/engine/configure.py --source C:\CrestBuild\cr\src --configuration development
+py -3 .config/mise/tasks/engine/build.py --source C:\CrestBuild\cr\src --jobs 16
 ```
 
 ## Run Crest in its Windows engine

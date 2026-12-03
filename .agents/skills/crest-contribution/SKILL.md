@@ -234,7 +234,8 @@ Windows Hello, it follows the platform.
   `mise run bootstrap`; the Xcode project is generated and not tracked.
 - **Engine inputs need a maintainer.** Changes under
   `CrestEngines/Chromium` (patches, overlay, the host header, the
-  control-plane prepare, apply, configure and build scripts) require a
+  `engine:prepare`, `engine:apply`, `engine:configure` and `engine:build`
+  tasks) require a
   prebuilt engine that only maintainers can publish. Each host's engine is
   keyed only on what it compiles: desktop shell code belongs in
   `Layers/Desktop` and Windows-only code in `Layers/Windows`, never in the
