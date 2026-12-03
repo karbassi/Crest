@@ -3,9 +3,9 @@
 
 - A built update (the default) commits the new pins and host hashes with a
   release-note fragment; it takes its version from git when it merges. Its
-  engine is not published here: a maintainer tests the build, publishes it
-  from the build Mac with `publish-chromium-engine.py`, and only then merges,
-  so nothing an update builds reaches people without that decision.
+  engine waits unpublished in a draft candidate: a maintainer tests the build
+  and merges, and the merge publishes the candidate, so nothing an update
+  builds reaches people without that decision.
 - `--rebase` opens a full stable release whose plan stopped on Crest's patches.
   It commits the patches as the plan carried them over, keeping the pinned
   release, and lists what a session must resolve before the engine can be
@@ -260,8 +260,12 @@ def review_body(version, plan, receipt, tag, candidate=None):
     if candidate:
         waiting = (f"Engine `{tag}` is built and **not published**. It waits in the draft release `{candidate}`, "
                    "which release packaging never reads.")
+        steps = ("2. Merge. The merge publishes the candidate as the engine "
+                 "(`publish-chromium-engine.py --promote`), then the release publishes it to Development.\n")
     else:
         waiting = f"Engine `{tag}` is built on the build Mac and **not published**."
+        steps = ("2. A maintainer publishes the engine with `publish-chromium-engine.py`.\n"
+                 "3. Merging then publishes it to Development.\n")
     return (f"Updates Chromium from {plan['current']} to {version}"
             f"{', a new milestone' if plan['milestone'] else ''}.\n\n{security_summary(plan.get('releaseNotes', {}))}\n\n"
             f"The build {'advanced the pinned source in place' if plan['path'] == 'advance' else 'prepared a new source'}"
@@ -271,8 +275,7 @@ def review_body(version, plan, receipt, tag, candidate=None):
             f"{waiting} Before this leaves draft:\n\n"
             "1. Package Crest with `package-chromium-host.py --product --distribution` from the built engine and "
             "load real pages, extensions and sign-ins in an isolated copy.\n"
-            "2. A maintainer publishes the engine with `publish-chromium-engine.py`.\n"
-            "3. Merging then publishes it to Development.\n")
+            f"{steps}")
 
 
 def blocked_body(version, plan, early):

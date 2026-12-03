@@ -10,7 +10,14 @@ as it is, and publishing removes the engine's draft candidate.
 
 `--candidate` uploads the same verified engine to a draft release named by
 `chromium_engine.candidate_tag` instead, where a scheduled update leaves it for
-review. Release packaging never reads that release, and nothing publishes it.
+review. Release packaging never reads that release.
+
+`--promote` publishes that candidate once its update is merged: when the
+checkout is on main and its Mac engine key has a draft candidate whose
+archive, checksum and provenance match the key, the draft becomes
+`chromium-engine-<key>` without being rebuilt. The `Ensure Chromium engine`
+workflow runs it on every push to main and before it looks for an engine, so
+merging the update's pull request publishes its engine.
 
 `--host win-x64` publishes the Windows engine from a Windows build machine
 instead: the runtime files of its one performance build in out/CrestBaseline,
@@ -57,15 +64,24 @@ def mac_fork():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, type=Path, help="The pinned external Chromium checkout")
-    parser.add_argument("--ninja", required=True, type=Path)
-    parser.add_argument("--repository", default=REPOSITORY)
+    parser.add_argument("--source", type=Path, help="The pinned external Chromium checkout")
+    parser.add_argument("--ninja", type=Path)
+    parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", REPOSITORY))
     parser.add_argument("--dry-run", action="store_true", help="Verify and package without uploading")
     parser.add_argument("--candidate", action="store_true",
                         help="Upload to the engine's draft candidate release; publish nothing")
+    parser.add_argument("--promote", action="store_true",
+                        help="Publish the merged Mac engine key's draft candidate as its engine")
     parser.add_argument("--host", choices=sorted(chromium_engine.HOST_INPUTS),
                         help="The engine's host (default: this machine's): the Mac's universal engine, or another host's own")
     args = parser.parse_args()
+    if args.promote:
+        if args.candidate or args.source or args.ninja or (args.host and args.host != chromium_engine.MAC):
+            parser.error("--promote takes only --repository and --dry-run")
+        promote(args.repository, args.dry_run)
+        return
+    if args.source is None or args.ninja is None:
+        parser.error("--source and --ninja are required")
     args.host = args.host or chromium_host.detected()
     if args.candidate and args.host != chromium_engine.MAC:
         parser.error("Only the Mac's scheduled engine updates leave a candidate for review")
@@ -184,8 +200,8 @@ def publish(args):
             "chromium": lock["chromium"]["version"], "sourceArchiveSHA256": lock["chromium"]["sourceArchiveSha256"],
             **details, "archiveSHA256": digest, "sourceCommit": source_commit}, indent=2) + "\n",
             encoding="utf-8", newline="\n")
-        purpose = ("an unpublished candidate for review. Release packaging never reads it; a maintainer publishes "
-                   f"the engine as `{chromium_engine.release_tag(key)}`" if args.candidate else "for release packaging")
+        purpose = ("an unpublished candidate for review. Release packaging never reads it; merging its update "
+                   f"publishes it as `{chromium_engine.release_tag(key)}`" if args.candidate else "for release packaging")
         hosted = "Crest's native host" if mac else f"Crest's desktop host, for {host}"
         notes = (f"Chromium {lock['chromium']['version']} with {hosted}, {purpose}.\n\n"
                  f"Engine key `{key}`, computed by `Scripts/control-plane/chromium_engine.py` over the "
@@ -254,6 +270,81 @@ def zip_engine(output, files, archive):
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as engine:
         for relative in files:
             engine.write(output / relative, f"Chromium/{relative.as_posix()}")
+
+
+def release_details(repository, tag):
+    """The release named `tag`, drafts included, or None."""
+    found = subprocess.run(["gh", "release", "view", tag, "--repo", repository, "--json", "assets,isDraft,body"],
+                           capture_output=True, text=True)
+    return json.loads(found.stdout) if found.returncode == 0 else None
+
+
+def merged_into_main(repository, commit):
+    """Whether `commit` is on main, which GitHub's comparison of the two answers."""
+    found = subprocess.run(["gh", "api", f"repos/{repository}/compare/main...{commit}", "--jq", ".status"],
+                           capture_output=True, text=True)
+    if found.returncode:
+        raise SystemExit(f"Cannot compare {commit[:12]} with main: {found.stderr.strip()}")
+    return found.stdout.strip() in ("identical", "behind")
+
+
+def verified_candidate(repository, candidate, key):
+    """Downloads the candidate's files and checks them against each other and
+    the key. Answers the provenance; refuses anything that does not match."""
+    asset = chromium_engine.asset_name(key)
+    with tempfile.TemporaryDirectory(prefix="crest-engine-candidate-") as temporary:
+        run("gh", "release", "download", candidate, "--repo", repository, "--dir", temporary,
+            "--pattern", asset, "--pattern", f"{asset}.sha256", "--pattern", f"{asset}.json")
+        folder = Path(temporary)
+        digest = sha256(folder / asset)
+        provenance = read_json(folder / f"{asset}.json")
+        checksum = (folder / f"{asset}.sha256").read_text(encoding="utf-8")
+    if checksum != f"{digest}  {asset}\n" or provenance.get("archiveSHA256") != digest:
+        raise SystemExit(f"{candidate}'s archive does not match its checksum and provenance; refusing to publish it")
+    if provenance.get("engineKey") != key:
+        raise SystemExit(f"{candidate} was built for engine key {provenance.get('engineKey')}, not {key}")
+    return provenance
+
+
+def promote(repository, dry_run=False):
+    """Publishes the checkout's Mac engine from its draft candidate, once the
+    candidate's update is merged into main."""
+    repo = Path(__file__).resolve().parents[2]
+    key = chromium_engine.engine_key(repo, chromium_engine.MAC)
+    tag, candidate = chromium_engine.release_tag(key), chromium_engine.candidate_tag(key)
+    published = release_details(repository, tag)
+    if published and not published["isDraft"]:
+        print(f"{tag} is already published.")
+        if not dry_run:
+            remove_candidate(repository, candidate)
+        return
+    held = release_details(repository, candidate)
+    if held is None or not held["isDraft"]:
+        print(f"No draft candidate {candidate} waits for engine key {key[:16]}.")
+        return
+    if key not in held["body"]:
+        raise SystemExit(f"{candidate} names another engine key; refusing to publish it")
+    commit = run("git", "-C", repo, "rev-parse", "HEAD", capture_output=True).stdout.strip()
+    if not merged_into_main(repository, commit):
+        print(f"{commit[:12]} is not on main, so its candidate {candidate} stays a draft.")
+        return
+    provenance = verified_candidate(repository, candidate, key)
+    print(f"Verified {candidate}: Chromium {provenance.get('chromium')}, built from {provenance.get('sourceCommit')}.")
+    if dry_run:
+        return
+    if published:
+        # A draft under the engine's own tag would block the rename; it is
+        # never read, since only a published engine is.
+        run("gh", "release", "delete", tag, "--repo", repository, "--yes")
+    lock = read_json(repo / "CrestEngines/Chromium/source.lock.json")
+    notes = (f"Chromium {lock['chromium']['version']} with Crest's native host, for release packaging.\n\n"
+             f"Engine key `{key}`, computed by `Scripts/control-plane/chromium_engine.py` over the "
+             f"engine inputs of commit `{provenance.get('sourceCommit')}`, built as the candidate of a scheduled "
+             f"update and published when commit `{commit}` merged it.\n"
+             "This is not an installable browser; releases package it with Crest's UI and sign it.")
+    run("gh", "release", "edit", candidate, "--repo", repository, "--tag", tag, "--target", commit,
+        "--title", f"Crest Chromium engine {key[:16]}", "--notes", notes, "--draft=false", "--latest=false")
+    print(f"Published {candidate} as {tag}.")
 
 
 def remove_candidate(repository, candidate):

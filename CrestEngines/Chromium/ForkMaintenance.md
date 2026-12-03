@@ -237,7 +237,7 @@ this part stays manual. It is required before publishing any engine:
 
 | Release | Steps | Ships |
 | --- | --- | --- |
-| A fix on the pinned milestone | `plan`, `update`, open the PR while the `--distribution` package is tested | Development once a maintainer publishes the engine and merges, then stable with the next release |
+| A fix on the pinned milestone | `plan`, `update`, open the PR while the `--distribution` package is tested | Development once a maintainer merges, which publishes the candidate engine, then stable with the next release |
 | A fix for a vulnerability exploited in the wild | The same, at once: other engine work in the workspace waits | Stable the same day, once Development is checked |
 | A toolchain change on the pinned milestone | `update` prepares a fresh source | As a fix |
 | A new milestone | The schedule checks Crest's patches against its early stable release and opens a draft listing what a session must rebase and which requests to review. Once it is full stable, the schedule builds it, or opens a rebase draft when its patches still stop the build. By hand: `plan --allow-major`, then `update --allow-major` | When its PR is reviewed and merged |
@@ -406,9 +406,9 @@ An update PR contains the new pins, host hashes, a release-note fragment, and
 the plan's summary; it takes its version from git when it merges. Its engine
 is built in the workspace and not published. It waits in a draft release,
 `chromium-engine-candidate-<key>`, which no release workflow or install script
-reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it, publishes it with
-`publish-chromium-engine.py`, which removes the candidate, and then merges. A release run that finds no engine
-for its commit builds one on the Mac, so publish before merging. App release jobs
+reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it and merges; the merge publishes
+the candidate as `chromium-engine-<key>` (`publish-chromium-engine.py --promote`, run on the push to main and
+before a release looks for its engine), so the release finds it instead of building one on the Mac. App release jobs
 consume only the artifact whose engine key matches their own source. No signing
 job reads a mutable local build directory.
 

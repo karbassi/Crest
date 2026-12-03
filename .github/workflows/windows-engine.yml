@@ -1,5 +1,27 @@
 name: Prepare Windows Chromium engine
+
+# Builds and publishes the Windows engine for a commit whose win-x64 engine key
+# has no release, on the registered Windows builder, as Ensure Chromium engine
+# does for the Mac. The Windows release calls it for the commit it packages,
+# and a push to main that changes the engine's inputs runs it, so a merge
+# publishes its own engine. A manual run from main builds the pinned engine
+# and publishes it only when asked. The builder stays off until
+# CHROMIUM_WINDOWS_CI_ENABLED is true.
 on:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Exact Crest commit whose engine will be packaged
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - CrestEngines/Chromium/**
+      - CrestContracts/include/**
+      - CrestCore/native/ContentFilter/include/**
+      - Scripts/control-plane/**
+      - Scripts/package-windows.py
   workflow_dispatch:
     inputs:
       publish:
@@ -11,9 +33,42 @@ permissions:
   contents: read
 
 jobs:
+  inspect:
+    name: Find matching published Windows engine
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    outputs:
+      ready: ${{ steps.engine.outputs.ready }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Inspect engine release
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Scripts/control-plane/chromium_artifact.py --host win-x64
+      - name: Require an enabled builder for a missing engine
+        # Only a release's call needs the engine now; a push waits for the builder.
+        if: steps.engine.outputs.ready != 'true' && inputs.source_sha != ''
+        env:
+          BUILD_ENABLED: ${{ vars.CHROMIUM_WINDOWS_CI_ENABLED }}
+        run: |
+          if [[ "$BUILD_ENABLED" != true ]]; then
+            echo 'The Windows engine is missing. Enable CHROMIUM_WINDOWS_CI_ENABLED to build it on the registered builder.' >&2
+            exit 1
+          fi
+
   engine:
-    # The persistent builder only executes reviewed code from the default branch.
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    name: Build the Windows engine
+    needs: inspect
+    # The persistent builder only executes reviewed code: main, or a Stable
+    # tag on it, which the release preflight checks. A manual run always
+    # builds; the others build only a missing engine.
+    if: >-
+      vars.CHROMIUM_WINDOWS_CI_ENABLED == 'true' &&
+      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) &&
+      (needs.inspect.outputs.ready != 'true' || (inputs.source_sha == '' && github.event_name == 'workflow_dispatch'))
     runs-on: [self-hosted, Windows, X64, crest-chromium-windows]
     timeout-minutes: 1440
     permissions:
@@ -24,11 +79,25 @@ jobs:
     env:
       PYTHONUTF8: "1"
       JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
+      # A release's call and a push publish; a manual run only when asked.
+      PUBLISH: ${{ inputs.source_sha != '' || github.event_name == 'push' || inputs.publish == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
+      # A run that waited behind another may find its engine published by it.
+      - name: Look for the engine again
+        id: recheck
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          py -3 Scripts/control-plane/chromium_artifact.py --host win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:PUBLISH -ne 'true') { "ready=false" >> $env:GITHUB_OUTPUT }
       - name: Prepare pinned sources
+        if: steps.recheck.outputs.ready != 'true'
         shell: pwsh
         run: |
           if (-not $env:CREST_CHROMIUM_WORKSPACE) { throw "Set CREST_CHROMIUM_WORKSPACE on the builder" }
@@ -42,15 +111,34 @@ jobs:
           "ENGINE_SOURCE=$source" >> $env:GITHUB_ENV
           py -3 Scripts/control-plane/apply-chromium-host.py --source $source --apply
       - name: Configure performance build
+        if: steps.recheck.outputs.ready != 'true'
         run: py -3 Scripts/control-plane/configure-chromium.py --source $env:ENGINE_SOURCE --configuration performance
       - name: Build Chromium
+        if: steps.recheck.outputs.ready != 'true'
         run: py -3 Scripts/control-plane/build-chromium-baseline.py --source $env:ENGINE_SOURCE --jobs $env:JOBS
       - name: Verify and package engine
+        if: steps.recheck.outputs.ready != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ inputs.publish }}
         run: |
           $options = @()
           if ($env:PUBLISH -ne 'true') { $options += '--dry-run' }
           py -3 Scripts/control-plane/publish-chromium-engine.py --source $env:ENGINE_SOURCE --host win-x64 --ninja "$env:ENGINE_SOURCE/third_party/ninja/ninja.exe" --repository $env:GITHUB_REPOSITORY @options
+
+  ready:
+    name: Require the published Windows engine
+    needs: [inspect, engine]
+    if: >-
+      always() && inputs.source_sha != '' && needs.inspect.result == 'success' &&
+      (needs.engine.result == 'success' || needs.engine.result == 'skipped')
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - name: Verify release is ready for packaging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Scripts/control-plane/chromium_artifact.py --require --host win-x64
