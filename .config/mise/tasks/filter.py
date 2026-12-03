@@ -10,8 +10,8 @@ from pathlib import Path
 import sys
 
 # The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "lib"), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+# scripts their keys hash stay in .config/prebuilt.
+sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "lib"), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 import affected_prebuilts  # noqa: E402
 import repository  # noqa: E402
 import content_filter  # noqa: E402

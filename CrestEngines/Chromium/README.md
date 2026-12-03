@@ -666,7 +666,7 @@ Desktop releases check for the engine matching their selected commit.
 If missing, `Ensure Chromium engine` builds it on the registered Apple Silicon
 Mac. `Maintain Chromium fork` can also build engines and upstream update PRs.
 App signing jobs download the published engine and build Crest's UI.
-`Scripts/control-plane/chromium_engine.py` names it by a key over every engine
+`.config/prebuilt/chromium_engine.py` names it by a key over every engine
 input: the source lock, the host patch and its input hashes, the overlay, the
 host header and the scripts that prepare, configure and build it. The key
 hashes each input under its name, the path it had when it became an input, so

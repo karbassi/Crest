@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 TASKS = Path(__file__).resolve().parents[1] / "tasks"
-sys.path[:0] = [str(TASKS.parent / "lib"), str(TASKS.parents[2] / "Scripts/control-plane")]
+sys.path[:0] = [str(TASKS.parent / "lib"), str(TASKS.parents[2] / ".config/prebuilt")]
 import chromium_fork
 from chromium_fork import (ADVANCING, ENGINE, Workspace, advance_obstacles, check_build_patches, prepare_update,
                            prune_downloads, prune_sources, rebase_patches, refresh_host_inputs, restore_host_base,
@@ -205,8 +205,8 @@ class UpdatePlanTests(unittest.TestCase):
             root = Path(temporary)
             repo, workspace = root / "repo", root / "workspace"
             (repo / "CrestEngines/Chromium").mkdir(parents=True)
-            (repo / "Scripts/control-plane").mkdir(parents=True)
-            (repo / "Scripts/control-plane/prepare-chromium.py").write_text("# preparation\n")
+            (repo / ".config/prebuilt").mkdir(parents=True)
+            (repo / ".config/prebuilt/prepare-chromium.py").write_text("# preparation\n")
             downloads = workspace / "downloads"
             downloads.mkdir(parents=True)
 
@@ -303,8 +303,8 @@ class UpdatePlanTests(unittest.TestCase):
             root = Path(temporary)
             repo, workspace = root / "repo", root / "workspace"
             (repo / ENGINE).mkdir(parents=True)
-            (repo / "Scripts/control-plane").mkdir(parents=True)
-            (repo / "Scripts/control-plane/prepare-chromium.py").write_text("# preparation\n")
+            (repo / ".config/prebuilt").mkdir(parents=True)
+            (repo / ".config/prebuilt/prepare-chromium.py").write_text("# preparation\n")
             lock = {"chromium": {"version": "157.0.8103.51"}, "dependencies": [], "cipd": {}, "crestPatches": {}}
             candidate = lock | {"chromium": {"version": "157.0.8103.80"}}
             (repo / ENGINE / "source.lock.json").write_text(json.dumps(lock))
@@ -436,7 +436,7 @@ class StableEngineKeyTests(unittest.TestCase):
             git("init", "-q")
             git("config", "user.email", "test@example.com")
             git("config", "user.name", "Test")
-            script = repo / "Scripts/control-plane/chromium_engine.py"
+            script = repo / ".config/prebuilt/chromium_engine.py"
             script.parent.mkdir(parents=True)
             script.write_bytes(b'import hashlib\nfrom pathlib import Path\nINPUTS = ("old-input.txt",)\n'
                                b'def engine_key(repo):\n'

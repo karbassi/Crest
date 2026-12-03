@@ -31,9 +31,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 # (project.yml), MSBuild's targets (CrestCore) and the App Store archive
 # workflow's guard, which runs version.py before mise. The
 # modules they import from their own folder, .config/mise/lib or
-# Scripts/control-plane are found and checked too. A script added to one of
+# .config/prebuilt are found and checked too. A script added to one of
 # those builds joins this list.
-MODULE_FOLDERS = (REPOSITORY_ROOT / ".config/mise/lib", REPOSITORY_ROOT / "Scripts/control-plane")
+MODULE_FOLDERS = (REPOSITORY_ROOT / ".config/mise/lib", REPOSITORY_ROOT / ".config/prebuilt")
 ENTRY_POINTS = (
     ".config/mise/tasks/release/app-store-archive.py",
     ".config/mise/tasks/build/apple-core.py",

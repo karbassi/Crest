@@ -17,7 +17,7 @@ on:
       - CrestEngines/Chromium/**
       - CrestContracts/include/**
       - CrestCore/native/ContentFilter/include/**
-      - Scripts/control-plane/**
+      - .config/prebuilt/**
       - .config/mise/lib/chromium_*.py
       - .config/mise/tasks/engine/**
       - .config/mise/publish/engine*.py

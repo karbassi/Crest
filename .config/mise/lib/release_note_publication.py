@@ -20,8 +20,8 @@ from typing import NamedTuple
 from xml.etree import ElementTree
 
 # The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+# scripts their keys hash stay in .config/prebuilt.
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 from crest_version import VersionError  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     PUBLICATION_CHANNELS,

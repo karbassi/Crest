@@ -41,7 +41,7 @@ r/CrestBrowser and Discord.
 
 On Windows, tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, where every task but the native Windows ones runs.
 
-A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds the Python modules the tasks share and the scripts the bash tasks call, `.config/mise/publish/` the scripts that publish an engine or the content filter, which stay out of `mise run`, and `.config/mise/tests/` their tests. `Scripts/control-plane/` keeps only the engine and content filter scripts whose bytes those artifacts' keys hash, and the two modules they import: each finds the repository from its own depth, so moving one would change the keys.
+A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds the Python modules the tasks share and the scripts the bash tasks call, `.config/mise/publish/` the scripts that publish an engine or the content filter, which stay out of `mise run`, and `.config/mise/tests/` their tests. `.config/prebuilt/` keeps only the engine and content filter scripts whose bytes those artifacts' keys hash, and the two modules they import: each finds the repository from its own depth, so moving one would change the keys.
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on

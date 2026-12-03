@@ -30,8 +30,8 @@ import urllib.parse
 import urllib.request
 
 # The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+# scripts their keys hash stay in .config/prebuilt.
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 import chromium_artifact
 import chromium_engine
 
@@ -201,7 +201,7 @@ def upstream_releases(policy):
 
 def preparation_key(repo, lock):
     inputs = {field: lock[field] for field in PREPARATION_FIELDS}
-    inputs["prepareScript"] = sha256(repo / "Scripts/control-plane/prepare-chromium.py")
+    inputs["prepareScript"] = sha256(repo / ".config/prebuilt/prepare-chromium.py")
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
@@ -332,7 +332,7 @@ class Workspace:
         self.downloads = self.root / "downloads"
 
     def script(self, name, *args, capture=False):
-        return run(sys.executable, self.repo / "Scripts/control-plane" / name, *args, capture=capture)
+        return run(sys.executable, self.repo / ".config/prebuilt" / name, *args, capture=capture)
 
     def prepare(self):
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -852,8 +852,8 @@ def stable_engine_key(repo, repository):
     # comes from the release's script over the inputs it names.
     with tempfile.TemporaryDirectory(prefix="stable-inputs-") as temporary:
         root = Path(temporary)
-        extract(["Scripts/control-plane"], root)
-        script = root / "Scripts/control-plane/chromium_engine.py"
+        extract([".config/prebuilt"], root)
+        script = root / ".config/prebuilt/chromium_engine.py"
         specification = importlib.util.spec_from_file_location("stable_chromium_engine", script)
         stable = importlib.util.module_from_spec(specification)
         sys.path.insert(0, str(script.parent))
@@ -1447,7 +1447,7 @@ def plan_update(repo, root, version, allow_major=False, report=None):
 
 def deps_dependencies(text):
     """The toolchains a DEPS file has preparation fetch for this host, read as prepare-chromium.py reads them."""
-    spec = importlib.util.spec_from_file_location("prepare_chromium", REPO / "Scripts/control-plane/prepare-chromium.py")
+    spec = importlib.util.spec_from_file_location("prepare_chromium", REPO / ".config/prebuilt/prepare-chromium.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     with tempfile.TemporaryDirectory(prefix="crest-deps-") as temporary:

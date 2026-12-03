@@ -69,7 +69,13 @@ HOST_INPUTS = {
 # Where an input lives now when it has moved since it became an input, by its
 # name. The key hashes each input under its name, so a move adds an entry here
 # and every host's key, and the engine published under it, stays as it was.
-MOVED_INPUTS = {}
+MOVED_INPUTS = {
+    "Scripts/control-plane/prepare-chromium.py": ".config/prebuilt/prepare-chromium.py",
+    "Scripts/control-plane/apply-chromium-host.py": ".config/prebuilt/apply-chromium-host.py",
+    "Scripts/control-plane/configure-chromium.py": ".config/prebuilt/configure-chromium.py",
+    "Scripts/control-plane/build-chromium-baseline.py": ".config/prebuilt/build-chromium-baseline.py",
+    "Scripts/control-plane/chromium_host.py": ".config/prebuilt/chromium_host.py",
+}
 
 
 def host_layers(host: str = MAC, repo: Path = REPO) -> list[str]:

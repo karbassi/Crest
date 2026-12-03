@@ -17,13 +17,13 @@ import tarfile
 import tempfile
 
 # The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+# scripts their keys hash stay in .config/prebuilt.
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 import chromium_engine  # noqa: E402
 import content_filter  # noqa: E402
 
 REPO = chromium_engine.REPO
-SCRIPTS = ("Scripts/control-plane", ".config/mise/lib")
+SCRIPTS = (".config/prebuilt", "Scripts/control-plane", ".config/mise/lib")
 
 
 def git(*args, check=True) -> subprocess.CompletedProcess:
@@ -55,7 +55,7 @@ def run_script(root: Path, code: str, *args):
 ENGINE_INPUTS = """
 import json, sys
 from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / "Scripts/control-plane")]
+root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
 import chromium_engine as engine
 host = sys.argv[2]
 hosts = getattr(engine, "HOST_INPUTS", {engine.MAC: ()} if hasattr(engine, "MAC") else {})
@@ -70,7 +70,7 @@ print(json.dumps(list(paths)))
 ENGINE_KEY = """
 import sys
 from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / "Scripts/control-plane")]
+root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
 import chromium_engine as engine
 host = sys.argv[2]
 print(engine.engine_key(root, host) if hasattr(engine, "HOST_INPUTS") else engine.engine_key(root))
@@ -78,14 +78,14 @@ print(engine.engine_key(root, host) if hasattr(engine, "HOST_INPUTS") else engin
 FILTER_INPUTS = """
 import json, sys
 from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / "Scripts/control-plane")]
+root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
 import content_filter
 print(json.dumps([*content_filter.INPUTS, content_filter.LOCK]))
 """
 FILTER_KEY = """
 import json, sys
 from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / "Scripts/control-plane")]
+root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
 import content_filter
 print(content_filter.artifact_key(root))
 """

@@ -501,8 +501,8 @@ jobs:
           # engine is prebuilt and published once per engine revision; see
           # .config/mise/publish/engine.py. ---
           engine_root="$release_root/engine"
-          engine_tag="$(python3 Scripts/control-plane/chromium_engine.py tag)"
-          engine_asset="$(python3 Scripts/control-plane/chromium_engine.py asset)"
+          engine_tag="$(python3 .config/prebuilt/chromium_engine.py tag)"
+          engine_asset="$(python3 .config/prebuilt/chromium_engine.py asset)"
           mkdir -p "$engine_root"
           if ! gh release download "$engine_tag" \
               --repo "$GITHUB_REPOSITORY" \

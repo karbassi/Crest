@@ -51,8 +51,8 @@ import sys
 from typing import Iterable, Mapping, Optional
 
 # The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+# scripts their keys hash stay in .config/prebuilt.
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 from crest_version import (  # noqa: E402
     VERSION_FILE_PATH,
     MainCommit,
@@ -86,7 +86,7 @@ NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".
 # the modules they share, shape what ships. The mise tasks that only run them
 # are tooling.
 NOTED_FOLDERS = (
-    "Scripts/control-plane/", ".config/mise/publish/", ".config/mise/lib/ublock-resources/",
+    ".config/prebuilt/", ".config/mise/publish/", ".config/mise/lib/ublock-resources/",
     ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
     ".config/mise/tasks/package/chromium-host.py", ".config/mise/tasks/engine/fork.py",
     ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",

@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib"),
-                str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+                str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 import chromium_engine  # noqa: E402
 
 MAC, WINDOWS = chromium_engine.MAC, "win-x64"
@@ -24,7 +24,7 @@ class EngineHostTests(unittest.TestCase):
         for name in chromium_engine.COMMON_INPUTS + chromium_engine.HOST_INPUTS[MAC]:
             if not name.endswith((".json", ".h", ".py")):
                 continue
-            self.write(name, "{}\n" if name.endswith(".json") else "// input\n")
+            self.write(chromium_engine.location(name, chromium_engine.MOVED_INPUTS), "{}\n" if name.endswith(".json") else "// input\n")
         engine = chromium_engine.ENGINE
         self.write(f"{engine}/Patches/series", "shared.patch\n")
         self.write(f"{engine}/Patches/shared.patch", section("chrome/BUILD.gn", "a", "b"))

@@ -8,8 +8,8 @@ from pathlib import Path
 import sys
 
 # This file is .config/mise/tasks/engine/key.py; chromium_engine.py stays in
-# Scripts/control-plane beside the engine scripts that import it.
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "Scripts/control-plane"))
+# .config/prebuilt beside the engine scripts that import it.
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".config/prebuilt"))
 import chromium_engine  # noqa: E402
 
 

@@ -37,8 +37,8 @@ import zipfile
 from pathlib import Path
 
 # The shared modules live in .config/mise/lib; the engine and content filter
-# scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib"), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+# scripts their keys hash stay in .config/prebuilt.
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib"), str(Path(__file__).resolve().parents[3] / ".config/prebuilt")]
 import chromium_engine  # noqa: E402
 import chromium_host  # noqa: E402
 from repository import REPOSITORY  # noqa: E402
@@ -114,13 +114,13 @@ def publish(args):
             raise SystemExit(f"Published engines require {host}'s pinned performance configuration in "
                              f"{HOST_OUTPUT}; run configure-chromium.py --configuration performance")
         outputs = [HOST_OUTPUT]
-    run(sys.executable, repo / "Scripts/control-plane/prepare-chromium.py", "--source", source, "--verify-only")
+    run(sys.executable, repo / ".config/prebuilt/prepare-chromium.py", "--source", source, "--verify-only")
     key = chromium_engine.engine_key(repo, host)
     tag, asset = chromium_engine.release_tag(key, host), chromium_engine.asset_name(key, host)
     candidate = chromium_engine.candidate_tag(key) if mac else None
 
     # The tree must hold this branch's reviewed patch output and overlay.
-    validation = run(sys.executable, repo / "Scripts/control-plane/apply-chromium-host.py",
+    validation = run(sys.executable, repo / ".config/prebuilt/apply-chromium-host.py",
                      "--source", source, "--host", host, capture_output=True).stdout
     if "(after)" not in validation:
         raise SystemExit("Apply the host to the checkout before publishing: " + validation.strip())
@@ -206,7 +206,7 @@ def publish(args):
                    f"publishes it as `{chromium_engine.release_tag(key)}`" if args.candidate else "for release packaging")
         hosted = "Crest's native host" if mac else f"Crest's desktop host, for {host}"
         notes = (f"Chromium {lock['chromium']['version']} with {hosted}, {purpose}.\n\n"
-                 f"Engine key `{key}`, computed by `Scripts/control-plane/chromium_engine.py` over the "
+                 f"Engine key `{key}`, computed by `.config/prebuilt/chromium_engine.py` over the "
                  f"engine inputs of commit `{source_commit}`.\n"
                  "This is not an installable browser; releases package it with Crest's UI and sign it.")
         if existing.returncode != 0:
@@ -340,7 +340,7 @@ def promote(repository, dry_run=False):
         run("gh", "release", "delete", tag, "--repo", repository, "--yes")
     lock = read_json(repo / "CrestEngines/Chromium/source.lock.json")
     notes = (f"Chromium {lock['chromium']['version']} with Crest's native host, for release packaging.\n\n"
-             f"Engine key `{key}`, computed by `Scripts/control-plane/chromium_engine.py` over the "
+             f"Engine key `{key}`, computed by `.config/prebuilt/chromium_engine.py` over the "
              f"engine inputs of commit `{provenance.get('sourceCommit')}`, built as the candidate of a scheduled "
              f"update and published when commit `{commit}` merged it.\n"
              "This is not an installable browser; releases package it with Crest's UI and sign it.")
