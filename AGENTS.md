@@ -34,7 +34,7 @@ has the details.
   new line with `mise run version:set --release X.Y.Z`.
 - Every commit on `main` takes its version from git: the anchor plus the
   commits on main's first-parent history since it, as
-  `Scripts/crest_version.py` computes. Pull requests therefore merge in any
+  `.config/mise/lib/crest_version.py` computes. Pull requests therefore merge in any
   order without re-bumping.
 - Do not change `CURRENT_PROJECT_VERSION`; the release pipeline owns
   distributed build numbers.
@@ -62,7 +62,7 @@ has the details.
   `Documentation/ReleaseNotes/<major>.<minor>/`, which are history. The
   **Version and release notes** check enforces these rules on every pull
   request; after committing, run it locally with
-  `python3 Scripts/release_note_catalog.py --pull-request origin/main`.
+  `python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main`.
 
 ## Generated localization catalog
 

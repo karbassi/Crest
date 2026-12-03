@@ -73,7 +73,7 @@ adds a suppression.
 From a bootstrapped checkout, run:
 
 ```sh
-Scripts/compare-desktop.py
+.config/mise/tasks/desktop/compare.py
 ```
 
 The launcher builds this checkout’s native Mac app, Svelte development interface,
@@ -91,7 +91,7 @@ field. Editing the address focuses that card before opening the palette.
 This uses the Mac development tools in `CONTRIBUTING.md`, Node 24 with npm, and
 a Chromium browser in Applications; pass `--browser "/path/to/Chromium.app"` to
 choose which. Use `--no-build` for a repeat run after changing only
-UI source. For animation measurements, run `Scripts/compare-desktop.py --optimized`.
+UI source. For animation measurements, run `.config/mise/tasks/desktop/compare.py --optimized`.
 This pairs an isolated Xcode Release build with a compiled Svelte bundle.
 The default native target uses WebKit. To compare the native Chromium composition,
 pass a previously built Crest-overlaid Chromium engine. The launcher compiles this
@@ -99,7 +99,7 @@ checkout’s SwiftUI framework and signs an isolated review app in a temporary
 directory with the local Apple Development identity.
 
 ```sh
-Scripts/compare-desktop.py --optimized --chromium-engine "/path/to/Chromium.app"
+.config/mise/tasks/desktop/compare.py --optimized --chromium-engine "/path/to/Chromium.app"
 ```
 
 Use `--signing-identity` to select another local identity. `--optimized --no-build`
@@ -115,9 +115,9 @@ Apply the comparison controller to that tree, then build its browser target.
 The dedicated tree keeps the published engine's inputs and artifacts independent.
 
 ```sh
-Scripts/prepare-comparison-guest.py /path/to/comparison/src
+.config/mise/tasks/desktop/prepare-guest.py /path/to/comparison/src
 ninja -C /path/to/comparison/src/out/CrestBaseline chrome
-Scripts/compare-desktop.py --chromium-engine /path/to/native/Chromium.app \
+.config/mise/tasks/desktop/compare.py --chromium-engine /path/to/native/Chromium.app \
   --guest-engine /path/to/comparison/src/out/CrestBaseline/Chromium.app
 ```
 
@@ -136,7 +136,7 @@ folder outside the checkout. Start both windows in the same state and leave
 them idle while the recorder sends the shortcut to each one in turn.
 
 ```sh
-swift Scripts/desktop-parity.swift capture NATIVE_PID SVELTE_PID sidebar "$HOME/Movies/Crest Sidebar"
+swift .config/mise/lib/desktop/desktop-parity.swift capture NATIVE_PID SVELTE_PID sidebar "$HOME/Movies/Crest Sidebar"
 open "$HOME/Movies/Crest Sidebar/index.html"
 ```
 
@@ -156,7 +156,7 @@ in both windows, use the position of each **Test Peek** button. The optional
 last argument specifies how many milliseconds to capture after the input.
 
 ```sh
-swift Scripts/desktop-parity.swift capture-click NATIVE_PID SVELTE_PID NATIVE_X,NATIVE_Y SVELTE_X,SVELTE_Y "$HOME/Movies/Crest Peek" 1200
+swift .config/mise/lib/desktop/desktop-parity.swift capture-click NATIVE_PID SVELTE_PID NATIVE_X,NATIVE_Y SVELTE_X,SVELTE_Y "$HOME/Movies/Crest Peek" 1200
 ```
 
 To compare pointer-driven motion, provide a start and destination for each window.
@@ -164,7 +164,7 @@ The recorder rests the pointer at the start before recording the move. For examp
 with both sidebars collapsed on the left, this records their edge reveal.
 
 ```sh
-swift Scripts/desktop-parity.swift capture-hover NATIVE_PID SVELTE_PID 700,500 2,500 700,500 2,500 "$HOME/Movies/Crest Edge Reveal" 1000
+swift .config/mise/lib/desktop/desktop-parity.swift capture-hover NATIVE_PID SVELTE_PID 700,500 2,500 700,500 2,500 "$HOME/Movies/Crest Edge Reveal" 1000
 ```
 
 Use this mode to compare shared controls, layout and motion. Web pages in the
@@ -242,7 +242,7 @@ Package Setup with Inno Setup's `ISCC.exe` from the engine's build output, a
 published core and a built interface:
 
 ```sh
-py -3 Scripts/package-windows.py --engine C:\CrestBuild\cr\src\out\CrestBaseline --core <core output>\CrestCore.Native.dll --interface CrestDesktop\ui\app\dist --build <number> --output <folder>
+py -3 .config/mise/tasks/package/windows.py --engine C:\CrestBuild\cr\src\out\CrestBaseline --core <core output>\CrestCore.Native.dll --interface CrestDesktop\ui\app\dist --build <number> --output <folder>
 ```
 
 Only the person can make Crest the default browser, in Windows' Settings.
@@ -295,7 +295,7 @@ test.
    `appcast-development-windows.xml` using `SPARKLE_EDDSA_PRIVATE_KEY`. A
    Development release publishes for Windows only when something Windows
    ships changed since the build that feed offers, as
-   `Scripts/ci-changed-areas.py --windows-release` decides; a change only the
+   `.config/mise/tasks/ci/changed-areas.py --windows-release` decides; a change only the
    Apple apps read publishes for the Mac alone, and a manual release always
    publishes both. Authenticode uses the optional `WINDOWS_SIGNING_CERTIFICATE_BASE64` PFX
    and `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` in the release environment.

@@ -38,7 +38,7 @@ jobs:
       - name: Publish the candidate for main's engine key
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/publish-chromium-engine.py --promote
+        run: python3 .config/mise/publish/engine.py --promote
 
   inspect:
     name: Find matching published engine
@@ -57,12 +57,12 @@ jobs:
       - name: Publish a merged engine candidate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/publish-chromium-engine.py --promote
+        run: python3 .config/mise/publish/engine.py --promote
       - name: Inspect engine release
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/chromium_artifact.py
+        run: python3 .config/mise/lib/chromium_artifact.py
       - name: Require an enabled builder for a missing engine
         if: steps.engine.outputs.ready != 'true'
         env:
@@ -101,19 +101,19 @@ jobs:
           echo '/opt/homebrew/bin' >> "$GITHUB_PATH"
           echo "$CREST_CHROMIUM_WORKSPACE/tools/bin" >> "$GITHUB_PATH"
       - name: Test fork and release contracts
-        run: python -m unittest discover -s Scripts/Tests
+        run: python -m unittest discover -s .config/mise/tests
       - name: Prepare and compile the engine
         id: build
         env:
           GH_TOKEN: ${{ github.token }}
           JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
-        run: python Scripts/control-plane/chromium-fork.py build --sdk "$CHROMIUM_SDK" --jobs "$JOBS"
+        run: python .config/mise/tasks/engine/fork.py build --sdk "$CHROMIUM_SDK" --jobs "$JOBS"
       - name: Publish the engine
         env:
           GH_TOKEN: ${{ github.token }}
           ENGINE_SOURCE: ${{ steps.build.outputs.source }}
         run: |
-          python Scripts/control-plane/publish-chromium-engine.py \
+          python .config/mise/publish/engine.py \
             --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
             --repository "$GITHUB_REPOSITORY"
 
@@ -133,4 +133,4 @@ jobs:
       - name: Verify release is ready for packaging
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/chromium_artifact.py --require
+        run: python3 .config/mise/lib/chromium_artifact.py --require

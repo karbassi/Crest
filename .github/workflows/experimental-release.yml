@@ -109,7 +109,7 @@ jobs:
           # A branch carries the version of its merge base with main, so the
           # Development build it moves people to is always newer.
           marketing_version="$(
-            python3 Scripts/crest_version.py --main "refs/remotes/origin/${default_branch}"
+            python3 .config/mise/lib/crest_version.py --main "refs/remotes/origin/${default_branch}"
           )"
           build_epoch=1000
           build_number="$((build_epoch + GITHUB_RUN_NUMBER))"
@@ -134,7 +134,7 @@ jobs:
           # Keep both products newer than every published channel, including
           # the final experimental build that moves users to Development.
           build_number="$(
-            python3 Scripts/next-release-build-number.py \
+            python3 .config/mise/tasks/release/build-number.py \
               --git-ref refs/remotes/origin/updates \
               --minimum "$build_number"
           )"
@@ -175,7 +175,7 @@ jobs:
           import pathlib
           import sys
           
-          path = pathlib.Path("Scripts/resolve-published-release.py")
+          path = pathlib.Path(".config/mise/tasks/release/resolve-published.py")
           spec = importlib.util.spec_from_file_location("crest_resolve_published_release", path)
           module = importlib.util.module_from_spec(spec)
           sys.modules[spec.name] = module
@@ -197,7 +197,7 @@ jobs:
           # one another, but going below the branch's last build means main's
           # anchor went down.
           if [[ -f "$experimental_appcast" ]]; then
-            python3 Scripts/resolve-published-release.py \
+            python3 .config/mise/tasks/release/resolve-published.py \
               --appcast "$experimental_appcast" \
               --channel experimental \
               --require-newer "$marketing_version" \
@@ -436,7 +436,7 @@ jobs:
 
           # --- Crest: Chromium's engine with Crest's interface and WebKit. The
           # engine is prebuilt and published once per engine revision; see
-          # Scripts/control-plane/publish-chromium-engine.py. ---
+          # .config/mise/publish/engine.py. ---
           engine_root="$release_root/engine"
           engine_tag="$(python3 Scripts/control-plane/chromium_engine.py tag)"
           engine_asset="$(python3 Scripts/control-plane/chromium_engine.py asset)"
@@ -448,7 +448,7 @@ jobs:
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
             print -u2 "On the build Mac: apply the host, run build-chromium-baseline.py, then"
-            print -u2 "Scripts/control-plane/publish-chromium-engine.py --source <chromium src> --ninja <ninja>."
+            print -u2 ".config/mise/publish/engine.py --source <chromium src> --ninja <ninja>."
             exit 1
           fi
           (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")
@@ -456,7 +456,7 @@ jobs:
           test -d "$engine_root/Chromium.app"
 
           # The native core the UI framework links against, then the framework.
-          python3 Scripts/control-plane/mac_core.py --output "$release_root/core"
+          python3 .config/mise/lib/mac_core.py --output "$release_root/core"
           core_library="$release_root/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
           xcodebuild build \
@@ -473,7 +473,7 @@ jobs:
 
           mkdir -p "$release_root/chromium"
           chromium_app="$release_root/chromium/Crest.app"
-          CREST_DEFAULT_UPDATE_CHANNEL=development python3 Scripts/control-plane/package-chromium-host.py \
+          CREST_DEFAULT_UPDATE_CHANNEL=development python3 .config/mise/tasks/package/chromium-host.py \
             --browser "$engine_root/Chromium.app" \
             --product \
             --distribution \
@@ -564,7 +564,7 @@ jobs:
           import pathlib
           import sys
           
-          script = pathlib.Path("Scripts/generate-release-notes.py")
+          script = pathlib.Path(".config/mise/tasks/release/notes.py")
           sys.path.insert(0, str(script.parent.resolve()))
           spec = importlib.util.spec_from_file_location("crest_generate_release_notes", script)
           module = importlib.util.module_from_spec(spec)
@@ -624,7 +624,7 @@ jobs:
           }
 
           ensure_prerelease
-          python3 Scripts/reconcile-release-assets.py \
+          python3 .config/mise/tasks/release/reconcile-assets.py \
             --repository "$GITHUB_REPOSITORY" \
             --release-tag "$RELEASE_TAG" \
             --asset "$installer_asset" \

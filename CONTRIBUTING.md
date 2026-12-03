@@ -63,7 +63,7 @@ Run `mise run lint:repository identity` after product metadata or persistent ide
 For desktop interface changes, run `npm run typecheck` and `npm run build` in
 `CrestDesktop/ui`, and `dotnet test` for the core it links.
 
-For repository-only changes, run `Scripts/check-architecture.py` and
+For repository-only changes, run `.config/mise/tasks/lint/architecture.py` and
 `mise run lint:swift`; use `mise run lint:swift --base main` to include committed branch
 changes in the formatting check.
 `mise run audit:periphery` repeats the dead-code evidence audit across every
@@ -85,7 +85,7 @@ builds the Mac product while signing it. Run the relevant local validation
 before opening a pull request; builds do not replace native app acceptance
 checks.
 
-Run `Scripts/audit-licenses.py` whenever a package, website dependency, copied
+Run `.config/mise/tasks/audit/licenses.py` whenever a package, website dependency, copied
 source file, font, or other third-party asset changes. New runtime dependencies
 must have a redistributable license and a preserved notice before they land.
 
@@ -114,7 +114,7 @@ See [SUPPORT.md](SUPPORT.md) for reporting routes and
 - Cover important behavioral contracts with focused regression tests. Review visual appearance, layout, and animation in the running app.
 - Keep build products, diagnostic captures, audit reports, submission packets, user state, credentials, signing exports, and local environment files out of Git. Documentation should help public users and contributors; keep private planning and machine-specific instructions local.
 - Do not add task-specific Markdown results or closeout reports, including under Documentation, or upload them as release or issue attachments. Summarize validation in the task or issue discussion. Keep necessary local evidence outside the checkout; maintained docs should describe lasting behavior and instructions, not dated test totals or cleanup narratives.
-- Keep personal editor and coding-assistant state local. The tracked exceptions are the root `AGENTS.md` and the `crest-contribution` skill; `Scripts/check-public-source.py` rejects everything else.
+- Keep personal editor and coding-assistant state local. The tracked exceptions are the root `AGENTS.md` and the `crest-contribution` skill; `.config/mise/tasks/lint/public-source.py` rejects everything else.
 - Do not enable the managed iOS default-browser entitlement until Apple approves it for the Crest App ID.
 
 ## AI-assisted contributions
@@ -137,7 +137,7 @@ Pull requests never set Crest's version. Versions use complete `X.Y.Z`
 semantic versioning, and each commit on `main` takes its version from git:
 `Config/Version.xcconfig` holds the release line's anchor version, and every
 later commit on main's first-parent history counts one patch past it
-(`python3 Scripts/crest_version.py` prints the version of `HEAD`). Pull
+(`python3 .config/mise/lib/crest_version.py` prints the version of `HEAD`). Pull
 requests therefore merge in any order without re-bumping. A branch shows the
 version of its merge base with `main`, and local and Xcode builds show the
 anchor version with build `1`.
@@ -174,7 +174,7 @@ check enforces these rules on every pull request; run it locally after
 committing:
 
 ```sh
-python3 Scripts/release_note_catalog.py --pull-request origin/main
+python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main
 ```
 
 Keep commits focused and use a Conventional Commit subject such as

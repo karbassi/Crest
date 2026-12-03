@@ -30,14 +30,16 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 # The scripts a build runs, as repository paths: Xcode's build phases
 # (project.yml), MSBuild's targets (CrestCore) and the App Store archive
 # workflow's guard, which runs before mise and imports crest_version. The
-# modules they import from their own folder are found and checked too. A
-# script added to one of those builds joins this list.
+# modules they import from their own folder, .config/mise/lib or
+# Scripts/control-plane are found and checked too. A script added to one of
+# those builds joins this list.
+MODULE_FOLDERS = (REPOSITORY_ROOT / ".config/mise/lib", REPOSITORY_ROOT / "Scripts/control-plane")
 ENTRY_POINTS = (
-    "Scripts/app-store-archive.py",
-    "Scripts/control-plane/build-apple-core.py",
-    "Scripts/control-plane/package-apple-core.py",
-    "Scripts/control-plane/fetch-content-filter.py",
-    "Scripts/crest_version.py",
+    ".config/mise/tasks/release/app-store-archive.py",
+    ".config/mise/tasks/build/apple-core.py",
+    ".config/mise/tasks/package/apple-core.py",
+    ".config/mise/tasks/filter/fetch.py",
+    ".config/mise/lib/crest_version.py",
 )
 
 TARGET = (3, 9)
@@ -243,7 +245,7 @@ def imported_names(source: str) -> Set[str]:
 
 
 def build_scripts() -> Tuple[List[Path], List[str]]:
-    """The entry points and the modules they import from their own folders."""
+    """The entry points and the modules they import from the repository's module folders."""
     pending = [REPOSITORY_ROOT / relative_path for relative_path in ENTRY_POINTS]
     found: List[Path] = []
     problems: List[str] = []
@@ -258,9 +260,12 @@ def build_scripts() -> Tuple[List[Path], List[str]]:
             problems.append(f"{relative(path)}: error: {error}")
             continue
         for name in sorted(imported_names(source)):
-            module = path.parent / f"{name}.py"
-            if module.is_file() and module not in found:
-                pending.append(module)
+            for folder in (path.parent, *MODULE_FOLDERS):
+                module = folder / f"{name}.py"
+                if module.is_file():
+                    if module not in found:
+                        pending.append(module)
+                    break
     return found, problems
 
 
@@ -275,7 +280,7 @@ def import_each(paths: List[Path]) -> List[str]:
     """Import every script, as its build would load it, on this interpreter."""
     sys.dont_write_bytecode = True
     failures: List[str] = []
-    sys.path[:0] = sorted({str(path.parent) for path in paths})
+    sys.path[:0] = [str(folder) for folder in MODULE_FOLDERS]
     for path in paths:
         # A module keeps its own name, so the scripts that import it share it;
         # an entry point's file name is not an identifier.

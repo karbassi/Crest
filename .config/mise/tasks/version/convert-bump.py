@@ -17,7 +17,7 @@ working tree, so review it, then:
     git add -A Config Documentation
     git commit -s -m "Move the release notes to a fragment"
     git merge origin/main        # or squash the branch and rebase it
-    python3 Scripts/release_note_catalog.py --pull-request origin/main
+    python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main
 
 The branch is compared with its merge base with `--base` (origin/main by
 default). The fragment is named for `--slug`, or for the branch's first entry.
@@ -32,8 +32,8 @@ import subprocess
 import sys
 
 # This file is .config/mise/tasks/version/convert-bump.py; the release-note
-# modules it uses live in Scripts.
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "Scripts"))
+# modules it uses live in .config/mise/lib.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import VERSION_FILE_PATH  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     CATALOG_DIRECTORY,
@@ -172,7 +172,7 @@ def main() -> int:
     for path in changed:
         print(f"  {path}")
     print("Review, commit with the new fragment, merge the base, then run "
-          "`python3 Scripts/release_note_catalog.py --pull-request origin/main`.")
+          "`python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main`.")
     return 0
 
 

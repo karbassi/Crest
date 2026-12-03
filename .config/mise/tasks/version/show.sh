@@ -3,4 +3,4 @@
 #MISE raw_args=true
 set -euo pipefail
 
-exec python Scripts/crest_version.py "$@"
+exec python .config/mise/lib/crest_version.py "$@"

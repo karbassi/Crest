@@ -6,4 +6,4 @@
 #USAGE flag "--output <path>" help="Where the archive goes (default: the crate's target/artifact)"
 set -euo pipefail
 
-exec python Scripts/control-plane/content_filter.py build "$@"
+exec python .config/mise/lib/content_filter.py build "$@"

@@ -42,7 +42,7 @@ not ask at once; a failed download is retried later each time.
 
 The resources that scriptlets and redirect filters name are downloaded the same
 way, from uBlock Origin's own release, which
-`Scripts/control-plane/ublock-resources` converts into the engine's format and
+`.config/mise/lib/ublock-resources` converts into the engine's format and
 publishes as a release asset. They are data the engine loads, not part of
 Crest's binary.
 

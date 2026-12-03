@@ -80,7 +80,7 @@
     <PropertyGroup>
       <CrestContentFilterPathFile>$(IntermediateOutputPath)content-filter.path</CrestContentFilterPathFile>
     </PropertyGroup>
-    <Exec Command="$(CrestPython) &quot;$(MSBuildThisFileDirectory)../../../Scripts/control-plane/fetch-content-filter.py&quot; --runtime $(RuntimeIdentifier) &gt; &quot;$(CrestContentFilterPathFile)&quot;"
+    <Exec Command="$(CrestPython) &quot;$(MSBuildThisFileDirectory)../../../.config/mise/tasks/filter/fetch.py&quot; --runtime $(RuntimeIdentifier) &gt; &quot;$(CrestContentFilterPathFile)&quot;"
         IgnoreStandardErrorWarningFormat="true" />
     <ReadLinesFromFile File="$(CrestContentFilterPathFile)">
       <Output TaskParameter="Lines" PropertyName="CrestContentFilterLibraryPath" />

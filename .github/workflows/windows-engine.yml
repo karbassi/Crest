@@ -21,7 +21,7 @@ on:
       - CrestContracts/include/**
       - CrestCore/native/ContentFilter/include/**
       - Scripts/control-plane/**
-      - Scripts/package-windows.py
+      - .config/mise/tasks/package/windows.py
   workflow_dispatch:
     inputs:
       publish:
@@ -47,7 +47,7 @@ jobs:
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/chromium_artifact.py --host win-x64
+        run: python3 .config/mise/lib/chromium_artifact.py --host win-x64
       - name: Require an enabled builder for a missing engine
         # Only a release's call needs the engine now; a push waits for the builder.
         if: steps.engine.outputs.ready != 'true' && inputs.source_sha != ''
@@ -93,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          py -3 Scripts/control-plane/chromium_artifact.py --host win-x64
+          py -3 .config/mise/lib/chromium_artifact.py --host win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($env:PUBLISH -ne 'true') { "ready=false" >> $env:GITHUB_OUTPUT }
       - name: Prepare pinned sources
@@ -124,7 +124,7 @@ jobs:
         run: |
           $options = @()
           if ($env:PUBLISH -ne 'true') { $options += '--dry-run' }
-          py -3 Scripts/control-plane/publish-chromium-engine.py --source $env:ENGINE_SOURCE --host win-x64 --ninja "$env:ENGINE_SOURCE/third_party/ninja/ninja.exe" --repository $env:GITHUB_REPOSITORY @options
+          py -3 .config/mise/publish/engine.py --source $env:ENGINE_SOURCE --host win-x64 --ninja "$env:ENGINE_SOURCE/third_party/ninja/ninja.exe" --repository $env:GITHUB_REPOSITORY @options
 
   ready:
     name: Require the published Windows engine
@@ -141,4 +141,4 @@ jobs:
       - name: Verify release is ready for packaging
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/chromium_artifact.py --require --host win-x64
+        run: python3 .config/mise/lib/chromium_artifact.py --require --host win-x64

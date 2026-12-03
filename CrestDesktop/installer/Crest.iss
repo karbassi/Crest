@@ -2,7 +2,7 @@
 ; administrator: the app in %LOCALAPPDATA%\Crest\Application, its Start menu
 ; shortcut, its Uninstall entry, and its registration as a browser.
 ;
-; Scripts/package-windows.py stages the Application folder (the engine,
+; .config/mise/tasks/package/windows.py stages the Application folder (the engine,
 ; the core, the interface and update.json) and compiles this script:
 ;
 ;   ISCC /DCrestVersion=0.10.170 /DCrestBuild=1170 /DCrestSource=<staged folder>

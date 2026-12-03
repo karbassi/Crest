@@ -227,7 +227,7 @@ Windows Hello, it follows the platform.
   `["mac", "ios"]`, since no list means every platform). It never touches
   `Config/Version.xcconfig` or `CURRENT_PROJECT_VERSION`: each commit on
   `main` takes its version from git when it merges. After committing, pass
-  `python3 Scripts/release_note_catalog.py --pull-request origin/main`.
+  `python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main`.
 - **One focused pull request.** No scope widening and no drive-by refactors.
   When a change regenerates `CrestShared/Resources/Localizable.xcstrings`,
   the regenerated catalog is part of that change. Edit `project.yml` and run

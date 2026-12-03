@@ -27,7 +27,7 @@ Chromium build lists every one of them, with its license text, at
 Crest's content filter downloads, as data and at runtime, the scriptlets and
 redirect resources of [uBlock Origin](https://github.com/gorhill/uBlock), which
 are licensed under the GNU General Public License v3.0. They are converted from
-the uBlock Origin release `Scripts/control-plane/ublock-resources` pins and
+the uBlock Origin release `.config/mise/lib/ublock-resources` pins and
 published as a release of this repository with uBlock Origin's license; they are
 not compiled into or shipped with Crest. Filter lists are downloaded the same
 way, from their maintainers, under their own licenses.

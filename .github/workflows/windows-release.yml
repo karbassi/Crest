@@ -133,7 +133,7 @@ jobs:
           publish() {
             retry_github git -C "$updates" fetch --depth=1 origin updates || return 1
             git -C "$updates" checkout -B updates FETCH_HEAD || return 1
-            printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | python Scripts/windows_update_feed.py publish "$installer" \
+            printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | python .config/mise/lib/windows_update_feed.py publish "$installer" \
               --key-file - \
               --feed "$updates/$feed" \
               --output "$updates/$feed" \

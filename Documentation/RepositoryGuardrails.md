@@ -16,7 +16,7 @@ For a branch or pull request, include every Swift file changed since a known bas
 mise run lint:swift --base main
 ```
 
-The task runs `Scripts/check-swift-format.py`, which only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
+The task runs `.config/mise/lib/check-swift-format.py`, which only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
 
 ## Versions
 
@@ -25,17 +25,17 @@ the release line's anchor version, and each commit on main's first-parent
 history counts one patch past it:
 
 ```sh
-python3 Scripts/crest_version.py            # the version of HEAD
-python3 Scripts/crest_version.py --at REF   # the version of REF
-python3 Scripts/crest_version.py next       # the version the next commit on main gets
+python3 .config/mise/lib/crest_version.py            # the version of HEAD
+python3 .config/mise/lib/crest_version.py --at REF   # the version of REF
+python3 .config/mise/lib/crest_version.py next       # the version the next commit on main gets
 ```
 
 A branch takes the version of its merge base with `main`. The script needs the
 full history and refuses a shallow clone. Every published build passes its
-version to `xcodebuild` as `MARKETING_VERSION`; `Scripts/crest_version.py check`
+version to `xcodebuild` as `MARKETING_VERSION`; `.config/mise/lib/crest_version.py check`
 (`mise run version:check`) checks that the file holds only the anchor and that
 the Info.plists take the version from the build settings. Opening a release
-line uses `Scripts/crest_version.py set --release X.Y.Z` and remains an explicit release
+line uses `.config/mise/lib/crest_version.py set --release X.Y.Z` and remains an explicit release
 decision. Neither path changes `CURRENT_PROJECT_VERSION`; the release
 workflows own distributed build numbers.
 
@@ -90,22 +90,22 @@ release line. Documentation, Markdown and the repository's own tooling
 no fragment. Check a branch's committed changes, or the working notes, with:
 
 ```sh
-python3 Scripts/release_note_catalog.py --pull-request origin/main
-python3 Scripts/release_note_catalog.py
+python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main
+python3 .config/mise/lib/release_note_catalog.py
 ```
 
 `mise run version:convert-bump` turns a branch made under the earlier
 per-version rules, with its version bump and entries in version files, into
 one fragment.
 
-`Scripts/export-release-history.py` turns the notes, the release tags and the
+`.config/mise/tasks/release/history.py` turns the notes, the release tags and the
 version history into one JSON file. The product site,
 [crest-browser/crestbrowser.com](https://github.com/crest-browser/crestbrowser.com),
 renders its `/releases/` pages from that file each time it deploys; its README
 shows how to preview them.
 
 ```sh
-python3 Scripts/export-release-history.py --output build/release-history.json
+python3 .config/mise/tasks/release/history.py --output build/release-history.json
 ```
 
 ## Architecture and Xcode 27 compatibility
@@ -113,7 +113,7 @@ python3 Scripts/export-release-history.py --output build/release-history.json
 Run:
 
 ```sh
-Scripts/check-architecture.py
+.config/mise/tasks/lint/architecture.py
 ```
 
 The check enforces these high-confidence contracts:
@@ -162,7 +162,7 @@ retained script tests, including release, version and isolation contracts,
 with:
 
 ```sh
-python3 -m unittest discover -s Scripts/Tests
+python3 -m unittest discover -s .config/mise/tests
 ```
 
 `mise run validate` runs this suite before the app tests. The **Build Crest**
@@ -174,7 +174,7 @@ contracts. These tests do not build the app; they need Python 3.11 or newer,
 Git, zsh, `patch` and a C++ compiler, and the version guard tests also need
 macOS `plutil`.
 
-`Scripts/check-public-source.py` separately inspects the exact Git index and
+`.config/mise/tasks/lint/public-source.py` separately inspects the exact Git index and
 rejects coding-assistant instructions or state, machine-local editor files,
 local environment configuration, and Apple signing or provisioning material.
 The only tracked assistant files are the public `AGENTS.md`, the
@@ -190,7 +190,7 @@ Swift tests or direct app validation.
 
 The supported guards follow the same dependency direction as production code. Framework-neutral default-browser and passkey values and policies stay in Domain, their observable workflow controllers stay in Application, and AuthenticationServices, AppKit, UIKit, and Security bridges stay in shared or platform Infrastructure. Launch flags are parsed by `BrowserLaunchEnvironment`, evaluated by the Application launch policy, and read from the process only by the Infrastructure adapter; BrowserStore composition consumes that typed value.
 
-Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The scripts a build runs itself, `build-apple-core.py` from Xcode and `fetch-content-filter.py` with `content_filter.py` from MSBuild, must stay compatible with the Python 3.9 runtime bundled with Xcode; `mise run lint:python39`, which CI runs too, checks them and the modules they import on a real Python 3.9. The rest of the tooling and its tests need Python 3.11 or newer.
+Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The scripts a build runs itself, `build/apple-core.py` from Xcode and `filter/fetch.py` with `content_filter.py` from MSBuild, must stay compatible with the Python 3.9 runtime bundled with Xcode; `mise run lint:python39`, which CI runs too, checks them and the modules they import on a real Python 3.9. The rest of the tooling and its tests need Python 3.11 or newer.
 
 ## Periphery evidence audit
 

@@ -78,7 +78,7 @@ jobs:
           retry_github git fetch origin updates
           # Reruns and delayed runs must also outrank completed publications.
           build_number="$(
-            python3 Scripts/next-release-build-number.py \
+            python3 .config/mise/tasks/release/build-number.py \
               --git-ref FETCH_HEAD \
               --minimum "$build_number"
           )"
@@ -94,7 +94,7 @@ jobs:
             # when that commit adds a write-up, which is checked again here.
             channel=development
             if [[ "$REQUESTED_CHANNEL" == "stable" ]]; then
-              write_up="$(python3 Scripts/release_note_catalog.py --added-write-up "$source_sha")"
+              write_up="$(python3 .config/mise/lib/release_note_catalog.py --added-write-up "$source_sha")"
               if [[ -z "$write_up" ]]; then
                 printf '%s adds no Stable write-up, so it cannot publish Stable.\n' "$short_sha" >&2
                 exit 1
@@ -128,18 +128,18 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$channel" == "stable" ]]; then
             windows_changed=true
           else
-            windows_changed="$(python3 Scripts/ci-changed-areas.py --windows-release "$windows_feed")"
+            windows_changed="$(python3 .config/mise/tasks/ci/changed-areas.py --windows-release "$windows_feed")"
             windows_changed="${windows_changed#windows=}"
           fi
           printf 'Windows release: %s\n' "$windows_changed" >> "$GITHUB_STEP_SUMMARY"
 
           # The version comes from git: the anchor in Config/Version.xcconfig
-          # plus the commits on main since it (Scripts/crest_version.py). A
+          # plus the commits on main since it (.config/mise/lib/crest_version.py). A
           # Stable tag must name a commit on main's own history.
           if [[ "$channel" == "stable" ]]; then
-            marketing_version="$(python3 Scripts/crest_version.py --on-main)"
+            marketing_version="$(python3 .config/mise/lib/crest_version.py --on-main)"
           else
-            marketing_version="$(python3 Scripts/crest_version.py)"
+            marketing_version="$(python3 .config/mise/lib/crest_version.py)"
           fi
 
           # Crest refuses an update that isn't newer than the one it runs, so
@@ -152,7 +152,7 @@ jobs:
           fi
           if git cat-file -e "FETCH_HEAD:${channel_appcast}" 2>/dev/null; then
             git show "FETCH_HEAD:${channel_appcast}" > "$RUNNER_TEMP/crest-published-${channel_appcast}"
-            python3 Scripts/resolve-published-release.py \
+            python3 .config/mise/tasks/release/resolve-published.py \
               --appcast "$RUNNER_TEMP/crest-published-${channel_appcast}" \
               --channel "$channel" \
               --require-newer "$marketing_version" \
@@ -202,7 +202,7 @@ jobs:
             release_note_state_arguments+=(--state "$previous_release_note_state")
           fi
           release_note_marker="$(
-            python3 Scripts/release_note_publication.py \
+            python3 .config/mise/lib/release_note_publication.py \
               "${release_note_state_arguments[@]}"
           )"
 
@@ -225,7 +225,7 @@ jobs:
             if git cat-file -e "FETCH_HEAD:${appcast_filename}" 2>/dev/null; then
               git show "FETCH_HEAD:${appcast_filename}" > "$previous_appcast"
               published_commit_prefix="$(
-                python3 Scripts/resolve-published-release.py \
+                python3 .config/mise/tasks/release/resolve-published.py \
                   --appcast "$previous_appcast" \
                   --channel "$channel"
               )"
@@ -499,7 +499,7 @@ jobs:
 
           # --- Crest: Chromium's engine with Crest's interface and WebKit. The
           # engine is prebuilt and published once per engine revision; see
-          # Scripts/control-plane/publish-chromium-engine.py. ---
+          # .config/mise/publish/engine.py. ---
           engine_root="$release_root/engine"
           engine_tag="$(python3 Scripts/control-plane/chromium_engine.py tag)"
           engine_asset="$(python3 Scripts/control-plane/chromium_engine.py asset)"
@@ -511,7 +511,7 @@ jobs:
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
             print -u2 "On the build Mac: apply the host, run build-chromium-baseline.py, then"
-            print -u2 "Scripts/control-plane/publish-chromium-engine.py --source <chromium src> --ninja <ninja>."
+            print -u2 ".config/mise/publish/engine.py --source <chromium src> --ninja <ninja>."
             exit 1
           fi
           (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")
@@ -519,7 +519,7 @@ jobs:
           test -d "$engine_root/Chromium.app"
 
           # The native core the UI framework links against, then the framework.
-          python3 Scripts/control-plane/mac_core.py --output "$release_root/core"
+          python3 .config/mise/lib/mac_core.py --output "$release_root/core"
           core_library="$release_root/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
           xcodebuild build \
@@ -536,7 +536,7 @@ jobs:
 
           mkdir -p "$release_root/chromium"
           chromium_app="$release_root/chromium/Crest.app"
-          CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" python3 Scripts/control-plane/package-chromium-host.py \
+          CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" python3 .config/mise/tasks/package/chromium-host.py \
             --browser "$engine_root/Chromium.app" \
             --product \
             --distribution \
@@ -637,7 +637,7 @@ jobs:
           if [[ -n "$PREVIOUS_COMMIT" ]]; then
             release_note_arguments+=(--previous-ref "$PREVIOUS_COMMIT")
           fi
-          python3 Scripts/generate-release-notes.py \
+          python3 .config/mise/tasks/release/notes.py \
             "${release_note_arguments[@]}" \
             > "$release_notes"
 
@@ -647,7 +647,7 @@ jobs:
 
           if [[ "$RELEASE_CHANNEL" != "stable" ]]; then
             ensure_prerelease
-            python3 Scripts/reconcile-release-assets.py \
+            python3 .config/mise/tasks/release/reconcile-assets.py \
               --repository "$GITHUB_REPOSITORY" \
               --release-tag "$RELEASE_TAG" \
               --asset "$installer_asset" \
@@ -797,7 +797,7 @@ jobs:
               '' \
               'This branch is written by the production release workflow. Its signed stable, nightly, and development appcasts point only to notarized assets in GitHub Releases.' \
               > "$updates_checkout/README.md"
-            python3 Scripts/release_note_publication.py advance \
+            python3 .config/mise/lib/release_note_publication.py advance \
               --state "$updates_checkout/$release_note_state_filename" \
               --channel "$RELEASE_CHANNEL" \
               --output "$updates_checkout/$release_note_state_filename"

@@ -5,4 +5,4 @@
 #USAGE }
 set -euo pipefail
 
-exec python Scripts/control-plane/chromium_artifact.py --require --host "${usage_host:?}"
+exec python .config/mise/lib/chromium_artifact.py --require --host "${usage_host:?}"

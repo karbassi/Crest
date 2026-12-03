@@ -51,7 +51,7 @@ The engine tasks run `prepare-chromium.py`, `apply-chromium-host.py`,
 `configure-chromium.py` and `build-chromium-baseline.py` on the source in the
 Chromium workspace, `$CREST_CHROMIUM_WORKSPACE`, or `~/Dev/CrestChromium` when
 it is unset, and pass every argument after `--` to the script. On the Mac that
-source is the one `chromium-fork.py` manages; another host's is
+source is the one `engine/fork.py` manages; another host's is
 `<workspace>/<first 16 characters of its engine key>/src`, as the Windows
 engine workflow lays it out. `mise run engine:source` prints it, and `--host`,
 `--source` and `--workspace` choose another. Without mise, run the scripts with
@@ -116,7 +116,7 @@ mise run engine:configure -- --configuration performance --cpu x64 \
 mise run engine:build -- --output out/CrestBaseline-x64 --jobs 12 --min-free-gib 15
 ```
 
-`chromium-fork.py build` does this for every architecture, then merges the
+`engine/fork.py build` does this for every architecture, then merges the
 browsers into `out/CrestUniversal/Chromium.app` with Chromium's own
 `chrome/installer/mac/universalizer.py` and smoke-tests it as each architecture,
 the others through Rosetta. A second architecture adds a full compile and about
@@ -192,7 +192,7 @@ the overlay, regenerate GN in the same output directory, and rebuild `chrome`.
 Build `CrestChromiumUI` with Xcode and embed that framework plus
 `CrestCore.Native.dylib` in the browser's `Contents/Frameworks` directory. Include
 the retained third-party license and sign the resulting development bundle.
-`Scripts/control-plane/package-chromium-host.py` assembles an independent APFS
+`.config/mise/tasks/package/chromium-host.py` assembles an independent APFS
 clone of the built browser, embeds the two libraries and license, and signs
 the bundle. It requires a new output path outside `/Applications` and the
 repository. A review package drops the default-browser registration.
@@ -679,7 +679,7 @@ merges the current builds again and refuses an executable that lacks an
 architecture:
 
 ```
-python Scripts/control-plane/publish-chromium-engine.py \
+python .config/mise/publish/engine.py \
   --source "$(mise run --quiet engine:source)" --ninja <chromium-tools>/bin/ninja
 ```
 
@@ -689,7 +689,7 @@ the build has nothing left to do. It uploads the zipped `Chromium.app`, checksum
 and provenance into a draft, then publishes `chromium-engine-<key>` only when all
 uploads succeed. Published artifacts are never overwritten.
 
-A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish-chromium-engine.py --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
+A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish/engine.py --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
 
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
 and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change
@@ -702,7 +702,7 @@ mise run engine:prepare
 mise run engine:apply -- --apply
 mise run engine:configure -- --configuration performance
 mise run engine:build
-python Scripts/control-plane/publish-chromium-engine.py --host win-x64 --source <source> --ninja <source>/third_party/ninja/ninja.exe
+python .config/mise/publish/engine.py --host win-x64 --source <source> --ninja <source>/third_party/ninja/ninja.exe
 ```
 
 where `<source>` is what `mise run engine:source` prints there. The
@@ -717,7 +717,7 @@ request's.
 
 It makes the same checks, with the output holding exactly the lock's and the
 host's performance arguments, then zips the runtime files Crest's Windows
-Setup installs (`Scripts/package-windows.py` picks them by Chromium's
+Setup installs (`.config/mise/tasks/package/windows.py` picks them by Chromium's
 installer list) in a `Chromium` folder and publishes
 `chromium-engine-win-x64-<key>`, which `windows-release.yml` downloads. Only
 the Mac's scheduled updates leave `--candidate` drafts.
@@ -725,7 +725,7 @@ the Mac's scheduled updates leave `--candidate` drafts.
 The release
 workflows download the engine matching their commit, build the native
 core and `CrestChromiumUIProduct`, and packages the product with
-`package-chromium-host.py --product --distribution`: every executable, library
+`package/chromium-host.py --product --distribution`: every executable, library
 and bundle is signed innermost first with the hardened runtime and a secure
 timestamp, the renderer and GPU helpers keep Chromium's JIT entitlement, and
 the app receives Crest's resolved entitlements, taken from the WebKit

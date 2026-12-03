@@ -77,7 +77,7 @@ message needs a manual Development dispatch. The release never uses
 repositories from 2 December 2026.
 
 A build's marketing version is its commit's version, which
-`Scripts/crest_version.py` computes from git: the anchor version in
+`.config/mise/lib/crest_version.py` computes from git: the anchor version in
 `Config/Version.xcconfig` plus the number of commits on main's first-parent
 history since the anchor. Pull requests never change it, so every commit on
 `main` has its own version, rising in merge order. The preflight computes it
@@ -171,7 +171,7 @@ last and decides when a launch follows an update.
 
 The product site, built from
 [crest-browser/crestbrowser.com](https://github.com/crest-browser/crestbrowser.com),
-renders its release notes from the history `Scripts/export-release-history.py`
+renders its release notes from the history `.config/mise/tasks/release/history.py`
 exports from the same files and the release tags. Crest's **Refresh
 crestbrowser.com** workflow starts the site's deploy after every Mac
 publication, on an `ios-v` tag, when the Help Center or the release notes
@@ -351,9 +351,9 @@ existing user choice remains authoritative.
 
 ## App Store archives
 
-The **App Store archive** workflow (`.github/workflows/app-store.yml`) builds the iPhone and iPad app for App Store Connect. It replaced the Xcode Cloud workflow and keeps its guards. Every Stable release calls it for its commit once the Mac app is published, archiving and uploading `ios`. A maintainer can also start it by hand from `main` or a tag and pick `ios`, `macos` or `both`. It refuses any other repository, ref or Xcode: the commit must be on main's first-parent history (`crest_version.py --on-main`), and Xcode must be at least the `xcodeVersion` that `project.yml` pins and either a release build or a release candidate Apple accepts for submission (`Scripts/app-store-archive.py xcode`).
+The **App Store archive** workflow (`.github/workflows/app-store.yml`) builds the iPhone and iPad app for App Store Connect. It replaced the Xcode Cloud workflow and keeps its guards. Every Stable release calls it for its commit once the Mac app is published, archiving and uploading `ios`. A maintainer can also start it by hand from `main` or a tag and pick `ios`, `macos` or `both`. It refuses any other repository, ref or Xcode: the commit must be on main's first-parent history (`crest_version.py --on-main`), and Xcode must be at least the `xcodeVersion` that `project.yml` pins and either a release build or a release candidate Apple accepts for submission (`.config/mise/tasks/release/app-store-archive.py xcode`).
 
-The `ios` job generates the project with `prepare-apple-build` and archives `CrestMobile`. It passes the commit's version and the build number to `xcodebuild` as command-line settings, so the archive gets them without any tracked file changing. Before exporting, it checks that the archived app is `com.pauldavis.crest` with exactly that version and build (`Scripts/app-store-archive.py archive`). It then exports with `method` `app-store-connect` and `destination` `upload`, keeping the archive's version and build, and uploads to App Store Connect, where the build reaches TestFlight. With `upload` turned off it exports the build without uploading it. Signing is automatic and goes through the App Store Connect API key. The archive is signed with the imported Apple Development identity, and the export with the team's cloud-managed Apple Distribution certificate. Xcode fetches the App Store profiles for the app and its share extension itself, so no profile is stored as a secret. Only App Store and development profiles carry Crest's Default Web Browser entitlement, so the workflow never exports for ad hoc distribution.
+The `ios` job generates the project with `prepare-apple-build` and archives `CrestMobile`. It passes the commit's version and the build number to `xcodebuild` as command-line settings, so the archive gets them without any tracked file changing. Before exporting, it checks that the archived app is `com.pauldavis.crest` with exactly that version and build (`.config/mise/tasks/release/app-store-archive.py archive`). It then exports with `method` `app-store-connect` and `destination` `upload`, keeping the archive's version and build, and uploads to App Store Connect, where the build reaches TestFlight. With `upload` turned off it exports the build without uploading it. Signing is automatic and goes through the App Store Connect API key. The archive is signed with the imported Apple Development identity, and the export with the team's cloud-managed Apple Distribution certificate. Xcode fetches the App Store profiles for the app and its share extension itself, so no profile is stored as a secret. Only App Store and development profiles carry Crest's Default Web Browser entitlement, so the workflow never exports for ad hoc distribution.
 
 The `macos` job archives the `Crest` scheme unsigned and runs the same version check. It uploads nothing, because the Mac app ships only through Developer ID.
 

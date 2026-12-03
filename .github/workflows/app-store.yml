@@ -86,7 +86,7 @@ jobs:
             printf 'App Store archives run from main or a tag; %s is neither.\n' "$GITHUB_REF" >&2
             exit 1
           fi
-          marketing_version="$(python3 Scripts/crest_version.py --on-main)"
+          marketing_version="$(python3 .config/mise/lib/crest_version.py --on-main)"
 
           # App Store Connect accepts only a build number above every build
           # already uploaded for the version. The offset keeps this workflow's
@@ -159,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          python3 Scripts/app-store-archive.py xcode
+          python3 .config/mise/tasks/release/app-store-archive.py xcode
           release_root="$RUNNER_TEMP/crest-app-store"
           mkdir -p "$release_root"
           {
@@ -261,7 +261,7 @@ jobs:
 
       - name: Check the archived version
         shell: bash
-        run: python3 Scripts/app-store-archive.py archive --archive "$ARCHIVE_PATH" --build "$BUILD_NUMBER"
+        run: python3 .config/mise/tasks/release/app-store-archive.py archive --archive "$ARCHIVE_PATH" --build "$BUILD_NUMBER"
 
       - name: Export for App Store Connect
         if: matrix.signs

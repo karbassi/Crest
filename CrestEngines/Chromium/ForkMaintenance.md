@@ -15,8 +15,8 @@ tools environment and one source/output directory per pinned upstream recipe:
 python3 -m venv ~/Dev/CrestChromium/tools
 ~/Dev/CrestChromium/tools/bin/python -m pip install ninja==1.13.0
 export PATH="$HOME/Dev/CrestChromium/tools/bin:/opt/homebrew/bin:$PATH"
-python Scripts/control-plane/chromium-fork.py status
-python Scripts/control-plane/chromium-fork.py build \
+python .config/mise/tasks/engine/fork.py status
+python .config/mise/tasks/engine/fork.py build \
   --sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 ```
 
@@ -42,7 +42,7 @@ engine is published.
 To adopt an existing prepared source/build directory on the same volume:
 
 ```sh
-python Scripts/control-plane/chromium-fork.py adopt --source /path/to/chromium/src
+python .config/mise/tasks/engine/fork.py adopt --source /path/to/chromium/src
 ```
 
 Adoption verifies the source version, Crest's build patches and the installed
@@ -93,8 +93,8 @@ the notes can't be read, only fixes on the pinned milestone are eligible.
 Every update starts with a plan that changes nothing:
 
 ```sh
-python Scripts/control-plane/chromium-fork.py check-upstream
-python Scripts/control-plane/chromium-fork.py plan --version 157.0.8103.80
+python .config/mise/tasks/engine/fork.py check-upstream
+python .config/mise/tasks/engine/fork.py plan --version 157.0.8103.80
 ```
 
 `check-upstream` names the newest release on the pinned milestone, the newest full
@@ -140,7 +140,7 @@ would carry over, and any conflicts. It decides:
 Then build it from a clean Crest checkout:
 
 ```sh
-python Scripts/control-plane/chromium-fork.py update --version 157.0.8103.80 \
+python .config/mise/tasks/engine/fork.py update --version 157.0.8103.80 \
   --sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 ```
 
@@ -159,7 +159,7 @@ profile rolled and how long each step took. Only a source that a build installed
 Crest's host in is advanced; any other prepares fresh. An advance that stops
 partway leaves `advancing.json` in its source, and builds and updates refuse
 that source until it has been inspected. A build failure leaves the candidate in
-place: fix it and run `chromium-fork.py build`.
+place: fix it and run `engine/fork.py build`.
 
 Advancing moves the shared tree to the update, so other engine builds wait until
 the update merges. If the update is abandoned instead, the next build for the
@@ -200,10 +200,10 @@ a scheduled draft:
 - **Entry point.** The browser executable must carry Crest's entry point and
   link only `libSystem`.
 
-The engine smoke of `chromium-fork.py build` and `update` runs them as each
-architecture, the others under Rosetta. `package-chromium-host.py
+The engine smoke of `engine/fork.py build` and `update` runs them as each
+architecture, the others under Rosetta. `package/chromium-host.py
 --distribution` runs them natively on the signed package, and
-`publish-chromium-engine.py` checks the entry point again. The upgrade check
+`publish/engine.py` checks the entry point again. The upgrade check
 downloads the stable engine, so both need `gh`.
 
 Spaces, open tabs and Chrome Web Store installs need Crest's interface, so
@@ -243,7 +243,7 @@ this part stays manual. It is required before publishing any engine:
 | A new milestone | The schedule checks Crest's patches against its early stable release and opens a draft listing what a session must rebase and which requests to review. Once it is full stable, the schedule builds it, or opens a rebase draft when its patches still stop the build. By hand: `plan --allow-major`, then `update --allow-major` | When its PR is reviewed and merged |
 
 A milestone prepares its source beside the pinned one. Once its engine is
-published and its PR merged, run `chromium-fork.py prune` from the merged
+published and its PR merged, run `engine/fork.py prune` from the merged
 checkout: it removes every source except the one that checkout builds from, and
 the cached archives and PGO profiles that source doesn't use. Pruning refuses to
 run while any Chromium build is running, including one started without the
@@ -368,7 +368,7 @@ Install the runner on the build Mac:
 
 ```sh
 gh auth refresh -h github.com -s admin:org
-python Scripts/control-plane/install-chromium-runner.py
+python .config/mise/tasks/engine/install-runner.py
 ```
 
 This verifies GitHub's runner archive checksum and installs a user LaunchAgent
@@ -407,7 +407,7 @@ the plan's summary; it takes its version from git when it merges. Its engine
 is built in the workspace and not published. It waits in a draft release,
 `chromium-engine-candidate-<key>`, which no release workflow or install script
 reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it and merges; the merge publishes
-the candidate as `chromium-engine-<key>` (`publish-chromium-engine.py --promote`, run on the push to main and
+the candidate as `chromium-engine-<key>` (`publish/engine.py --promote`, run on the push to main and
 before a release looks for its engine), so the release finds it instead of building one on the Mac. App release jobs
 consume only the artifact whose engine key matches their own source. No signing
 job reads a mutable local build directory.

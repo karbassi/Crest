@@ -3,4 +3,4 @@
 #USAGE flag "--release <version>" required=#true help="The new release line's anchor version, X.Y.Z"
 set -euo pipefail
 
-exec python Scripts/crest_version.py set --release "${usage_release:?}"
+exec python .config/mise/lib/crest_version.py set --release "${usage_release:?}"

@@ -45,7 +45,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 Scripts/tag-app-store-release.py
+          python3 .config/mise/tasks/release/tag-app-store.py
 
       - name: Refresh crestbrowser.com
         if: steps.tag.outputs.tagged == 'true'

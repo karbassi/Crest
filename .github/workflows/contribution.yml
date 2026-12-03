@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the AI usage section of the description
-        run: python3 Scripts/check-contribution.py ai-declaration --event "$GITHUB_EVENT_PATH"
+        run: python3 .config/mise/tasks/lint/contribution.py ai-declaration --event "$GITHUB_EVENT_PATH"
 
   sign-off:
     name: Developer Certificate of Origin
@@ -41,4 +41,4 @@ jobs:
         run: gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST_NUMBER}/commits" --paginate --slurp > "${RUNNER_TEMP}/commits.json"
 
       - name: Check that every commit carries a sign-off
-        run: python3 Scripts/check-contribution.py sign-off --event "$GITHUB_EVENT_PATH" --commits "${RUNNER_TEMP}/commits.json" --exempt-login "$GITHUB_REPOSITORY_OWNER"
+        run: python3 .config/mise/tasks/lint/contribution.py sign-off --event "$GITHUB_EVENT_PATH" --commits "${RUNNER_TEMP}/commits.json" --exempt-login "$GITHUB_REPOSITORY_OWNER"

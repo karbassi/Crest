@@ -3,4 +3,4 @@
 #MISE raw_args=true
 set -euo pipefail
 
-exec python Scripts/control-plane/content_filter.py published "$@"
+exec python .config/mise/lib/content_filter.py published "$@"

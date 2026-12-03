@@ -5,5 +5,5 @@
 set -euo pipefail
 
 # Publishing the release stays a deliberate, direct call:
-# python Scripts/control-plane/ublock-resources/ublock_resources.py publish
-exec python Scripts/control-plane/ublock-resources/ublock_resources.py build "$@"
+# python .config/mise/lib/ublock-resources/ublock_resources.py publish
+exec python .config/mise/lib/ublock-resources/ublock_resources.py build "$@"

@@ -3,4 +3,4 @@
 #USAGE flag "--static" help="Skip Xcode's build settings"
 set -euo pipefail
 
-exec python Scripts/crest_version.py check "$@"
+exec python .config/mise/lib/crest_version.py check "$@"

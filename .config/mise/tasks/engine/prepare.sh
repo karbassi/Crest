@@ -5,4 +5,4 @@
 #MISE lock="crest-chromium-workspace"
 set -euo pipefail
 
-exec python Scripts/control-plane/engine-workspace.py prepare "$@"
+exec python .config/mise/lib/engine-workspace.py prepare "$@"

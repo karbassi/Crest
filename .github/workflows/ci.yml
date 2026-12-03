@@ -38,9 +38,9 @@ jobs:
       - name: Check the publishable source and dependency licenses
         run: |
           git diff --check
-          Scripts/check-public-source.py
-          python3 Scripts/release_note_catalog.py
-          Scripts/audit-licenses.py
+          .config/mise/tasks/lint/public-source.py
+          python3 .config/mise/lib/release_note_catalog.py
+          .config/mise/tasks/audit/licenses.py
 
   # Pull requests never set the version. One that changes the apps adds its
   # release notes as a new fragment, which takes the version of the commit
@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
 
       - name: Check that the pull request keeps the version and adds its notes
-        run: python3 Scripts/release_note_catalog.py --pull-request HEAD^1
+        run: python3 .config/mise/lib/release_note_catalog.py --pull-request HEAD^1
 
   # Tests that need macOS tools, such as plutil, skip here. A macOS build job
   # runs the whole suite again on its runner.
@@ -207,7 +207,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           BEFORE_SHA: ${{ github.event.before }}
-        run: python3 Scripts/ci-changed-areas.py >> "$GITHUB_OUTPUT"
+        run: python3 .config/mise/tasks/ci/changed-areas.py >> "$GITHUB_OUTPUT"
 
       # The Apple builds are the expensive part, so they run once per change.
       # A draft pull request waits until it is ready for review. A push to main

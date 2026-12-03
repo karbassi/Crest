@@ -53,7 +53,7 @@ runs:
         set -euo pipefail
         engine_root="$(cygpath -u "$RUNNER_TEMP")/crest-windows/engine"
         mkdir -p "$engine_root"
-        python Scripts/control-plane/chromium_artifact.py --require --host win-x64
+        python .config/mise/lib/chromium_artifact.py --require --host win-x64
         tag="$(python Scripts/control-plane/chromium_engine.py tag --host win-x64)"
         asset="$(python Scripts/control-plane/chromium_engine.py asset --host win-x64)"
         if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
@@ -133,7 +133,7 @@ runs:
         else
           echo "::warning::Setup is unsigned; Windows SmartScreen warns before it runs."
         fi
-        python Scripts/package-windows.py "${arguments[@]}"
+        python .config/mise/tasks/package/windows.py "${arguments[@]}"
         (cd "$root/out" && sha256sum "$name.exe" > "Checksum-${RELEASE_ASSET_BASE}-windows-x64.exe.sha256")
 
     - name: Remove the signing key
@@ -149,4 +149,4 @@ runs:
         $installer = "$env:RUNNER_TEMP/crest-windows/out/Installer-$env:ASSET_BASE-windows-x64.exe"
         $setup = Start-Process $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru -Wait
         if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
-        node Scripts/smoke-windows.mjs
+        node .config/mise/lib/smoke-windows.mjs

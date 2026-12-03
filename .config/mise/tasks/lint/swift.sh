@@ -19,4 +19,4 @@ done
 if ((${#paths[@]})); then
   options+=(-- "${paths[@]}")
 fi
-exec python Scripts/check-swift-format.py ${options[@]+"${options[@]}"}
+exec python .config/mise/lib/check-swift-format.py ${options[@]+"${options[@]}"}

@@ -54,7 +54,7 @@ jobs:
           ALLOW_MAJOR: ${{ inputs.allow_major }}
           UPSTREAM_ENABLED: ${{ vars.CHROMIUM_UPSTREAM_ENABLED }}
           BUILD_ENABLED: ${{ vars.CHROMIUM_CI_ENABLED }}
-        run: python3 Scripts/control-plane/resolve-chromium-upstream.py
+        run: python3 .config/mise/tasks/engine/resolve-upstream.py
 
   engine:
     needs: resolve
@@ -86,7 +86,7 @@ jobs:
           echo '/opt/homebrew/bin' >> "$GITHUB_PATH"
           echo "$CREST_CHROMIUM_WORKSPACE/tools/bin" >> "$GITHUB_PATH"
       - name: Test fork and release contracts
-        run: python -m unittest discover -s Scripts/Tests
+        run: python -m unittest discover -s .config/mise/tests
       - name: Check Crest's patches against the release
         id: plan
         if: needs.resolve.outputs.operation == 'update'
@@ -97,7 +97,7 @@ jobs:
           # Planning changes no source, so it runs while a session holds the tree, into this job's own report.
           args=(plan --version "$UPSTREAM_VERSION" --when-published --report "$RUNNER_TEMP/chromium-plan-$UPSTREAM_VERSION")
           if [[ "$MAJOR" == true ]]; then args+=(--allow-major); fi
-          python Scripts/control-plane/chromium-fork.py "${args[@]}"
+          python .config/mise/tasks/engine/fork.py "${args[@]}"
       - name: Open the rebase as a draft for review
         id: rebase
         # Crest's patches stop the build: a session resolves them on this draft's branch.
@@ -113,7 +113,7 @@ jobs:
           args=(--base-sha "$BASE_SHA" --repository "$GITHUB_REPOSITORY" --rebase "$REPORT")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
           if [[ "$EXPLOITED" == true ]]; then args+=(--exploited); fi
-          python Scripts/control-plane/publish-chromium-update.py "${args[@]}"
+          python .config/mise/publish/engine-update.py "${args[@]}"
       - name: Prepare and compile the engine
         id: build
         if: needs.resolve.outputs.operation == 'build' || steps.plan.outputs.blocked == 'false'
@@ -131,14 +131,14 @@ jobs:
             # A full stable milestone may replace the previous one's source, once that engine is published.
             if [[ "$MAJOR" == true ]]; then args+=(--allow-major --replace-published-pinned); fi
           fi
-          python Scripts/control-plane/chromium-fork.py "${args[@]}"
+          python .config/mise/tasks/engine/fork.py "${args[@]}"
       - name: Publish the pinned engine
         if: needs.resolve.outputs.operation == 'build'
         env:
           GH_TOKEN: ${{ github.token }}
           ENGINE_SOURCE: ${{ steps.build.outputs.source }}
         run: |
-          python Scripts/control-plane/publish-chromium-engine.py \
+          python .config/mise/publish/engine.py \
             --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
             --repository "$GITHUB_REPOSITORY"
       - name: Hold the engine as a draft candidate
@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ENGINE_SOURCE: ${{ steps.build.outputs.source }}
         run: |
-          python Scripts/control-plane/publish-chromium-engine.py --candidate \
+          python .config/mise/publish/engine.py --candidate \
             --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
             --repository "$GITHUB_REPOSITORY"
       - name: Open the update as a draft for review
@@ -168,7 +168,7 @@ jobs:
                 --receipt "$CREST_CHROMIUM_WORKSPACE/last-build.json" --candidate "$CANDIDATE")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
           if [[ "$EXPLOITED" == true ]]; then args+=(--exploited); fi
-          python Scripts/control-plane/publish-chromium-update.py "${args[@]}"
+          python .config/mise/publish/engine-update.py "${args[@]}"
       - name: Alert that the release fixes a vulnerability exploited in the wild
         # A failed run emails the maintainer on top of the draft's label and mention.
         if: needs.resolve.outputs.exploited == 'true' && (steps.update.outcome == 'success' || steps.rebase.outcome == 'success')
@@ -210,7 +210,7 @@ jobs:
           PREFLIGHT: ${{ needs.resolve.outputs.preflight }}
         run: |
           # Nothing is built for an early stable release; the plan changes no source.
-          python Scripts/control-plane/chromium-fork.py plan --allow-major --version "$PREFLIGHT" --when-published \
+          python .config/mise/tasks/engine/fork.py plan --allow-major --version "$PREFLIGHT" --when-published \
             --report "$RUNNER_TEMP/chromium-preflight-$PREFLIGHT"
       - name: Post the patch check as a draft
         # One draft per early stable release, listing what a session must resolve, or that nothing needs it.
@@ -224,4 +224,4 @@ jobs:
           git config --local credential.https://github.com.helper '!gh auth git-credential'
           args=(--base-sha "$BASE_SHA" --repository "$GITHUB_REPOSITORY" --preflight "$REPORT")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
-          python Scripts/control-plane/publish-chromium-update.py "${args[@]}"
+          python .config/mise/publish/engine-update.py "${args[@]}"

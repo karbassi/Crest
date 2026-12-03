@@ -14,7 +14,7 @@ set -euo pipefail
 # This file is .config/mise/tasks/install/local-release.sh.
 repository_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 application_path="/Applications/Crest.app"
-repository="$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from repository import REPOSITORY; print(REPOSITORY)' "$repository_root/Scripts/control-plane")"
+repository="$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from repository import REPOSITORY; print(REPOSITORY)' "$repository_root/.config/mise/lib")"
 # Crest signs as the team project.yml builds with.
 team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' "$repository_root/project.yml")"
 [[ -n "$team_id" ]] || { echo "project.yml names no DEVELOPMENT_TEAM." >&2; exit 1; }
@@ -59,9 +59,9 @@ if [[ "$profile_found" != true ]]; then
   exit 1
 fi
 
-# The same lookup as the Xcode build's core phase (build-apple-core.py).
+# The same lookup as the Xcode build's core phase (build/apple-core.py).
 dotnet="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import mac_core; print(mac_core.dotnet_path() or "")' \
-  "$repository_root/Scripts/control-plane")"
+  "$repository_root/.config/mise/lib")"
 if [[ -z "$dotnet" ]]; then
   echo "Install the SDK global.json pins: run \`mise install\`." >&2
   exit 1
@@ -207,7 +207,7 @@ fi
 
 # --- Crest: the native core and interface framework, packaged with the
 # engine. ---
-CREST_DOTNET="$dotnet" python3 Scripts/control-plane/mac_core.py >/dev/null
+CREST_DOTNET="$dotnet" python3 .config/mise/lib/mac_core.py >/dev/null
 core_library="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
 for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
 
@@ -232,7 +232,7 @@ for entry in crest_chromium_ui_start crest_native_host_run; do
 done
 
 mkdir -p "$(dirname "$built_application_path")"
-CREST_DEFAULT_UPDATE_CHANNEL=development python3 Scripts/control-plane/package-chromium-host.py \
+CREST_DEFAULT_UPDATE_CHANNEL=development python3 .config/mise/tasks/package/chromium-host.py \
   --browser "$engine_path" \
   --product \
   --distribution \

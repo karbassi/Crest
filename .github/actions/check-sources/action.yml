@@ -6,12 +6,12 @@ runs:
   steps:
     - name: Check Swift formatting
       shell: bash
-      run: python3 Scripts/check-swift-format.py --all
+      run: python3 .config/mise/lib/check-swift-format.py --all
 
     - name: Compile the desktop comparison recorder
       shell: bash
-      run: xcrun swiftc -typecheck Scripts/desktop-parity.swift
+      run: xcrun swiftc -typecheck .config/mise/lib/desktop/desktop-parity.swift
 
     - name: Test script contracts with macOS tools
       shell: bash
-      run: python3 -m unittest discover -s Scripts/Tests
+      run: python3 -m unittest discover -s .config/mise/tests

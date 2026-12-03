@@ -10,13 +10,13 @@ and converts lists into WebKit content rules.
 
 ## How builds get it
 
-A Mac build of Crest needs Rust only when the crate's sources differ from the published key. `artifact.lock.json` names that key. Its `content-filter-<key>` release holds one archive per platform family (`apple`, `windows` and `linux`) of the family's static libraries and the header, each with a `.sha256` manifest and a build-provenance attestation from the `Content filter` workflow. The core's builds run `Scripts/control-plane/fetch-content-filter.py`, which downloads the family's archive once, checks it against its manifest and, when an authenticated GitHub CLI is installed, its attestation with `gh attestation verify`, and keeps it under `CrestCore/artifacts/content-filter`. The core's tests load a dynamic library linked from the verified macOS static library; on Linux, where no prebuilt library runs, they compile the crate, which needs Rust.
+A Mac build of Crest needs Rust only when the crate's sources differ from the published key. `artifact.lock.json` names that key. Its `content-filter-<key>` release holds one archive per platform family (`apple`, `windows` and `linux`) of the family's static libraries and the header, each with a `.sha256` manifest and a build-provenance attestation from the `Content filter` workflow. The core's builds run `.config/mise/tasks/filter/fetch.py`, which downloads the family's archive once, checks it against its manifest and, when an authenticated GitHub CLI is installed, its attestation with `gh attestation verify`, and keeps it under `CrestCore/artifacts/content-filter`. The core's tests load a dynamic library linked from the verified macOS static library; on Linux, where no prebuilt library runs, they compile the crate, which needs Rust.
 
 If the archive is not published yet and Rust is installed, the library is compiled from source instead. When the crate's sources no longer match the lock's key, as while changing them, a checkout with Rust compiles them and one without stops the build. Three variables change where the library comes from:
 
 | Variable | Effect |
 | --- | --- |
-| `CREST_CONTENT_FILTER_FROM_SOURCE=1` | Always compile from source, as `fetch-content-filter.py --from-source` does. Needs Rust. |
+| `CREST_CONTENT_FILTER_FROM_SOURCE=1` | Always compile from source, as `filter/fetch.py --from-source` does. Needs Rust. |
 | `CREST_CONTENT_FILTER_REPOSITORY=owner/name` | Download the archive from another repository's releases, as `--repository` does, such as a fork that published its own. |
 | `CREST_CONTENT_FILTER_ATTESTATION=require` | Stop unless the attestation is checked. Release builds set it. |
 
@@ -30,8 +30,8 @@ name, the path it had when it became an input, so moving one only adds it to
 `content_filter.py` itself, the key, the lock and the command line, is not hashed. Any change to an input needs a new archive, which `mise run filter:affected` reports against `origin/main`:
 
 1. Run `mise install`, which installs rustup and the Rust the crate's `rust-toolchain.toml` pins, so the core's builds compile your sources.
-2. Run `python Scripts/control-plane/content_filter.py lock`, which writes the sources' key to the lock.
-3. When `Cargo.lock` changed, run `python Scripts/control-plane/content_filter.py notices` and update `contentFilterCrates` in `Config/ThirdPartyDependencies.json`; the license audit compares both with the lock.
+2. Run `python .config/mise/lib/content_filter.py lock`, which writes the sources' key to the lock.
+3. When `Cargo.lock` changed, run `python .config/mise/lib/content_filter.py notices` and update `contentFilterCrates` in `Config/ThirdPartyDependencies.json`; the license audit compares both with the lock.
 4. Commit the lock with the change and say in the pull request that the content filter changed.
 
 `mise run filter:build` builds this machine's family, or the one `--family` names, into `target/artifact` with paths remapped, so the result does not depend on the machine's folders.

@@ -6,4 +6,4 @@
 #USAGE }
 set -euo pipefail
 
-exec python Scripts/control-plane/affected-prebuilts.py engine --base "${usage_base:?}" ${usage_host:+--host "$usage_host"}
+exec python .config/mise/lib/affected-prebuilts.py engine --base "${usage_base:?}" ${usage_host:+--host "$usage_host"}
