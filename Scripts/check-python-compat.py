@@ -24,10 +24,12 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 # The scripts a build runs, as repository paths: Xcode's build phases
-# (project.yml), MSBuild's targets (CrestCore) and Xcode Cloud (ci_scripts).
-# The modules they import from their own folder are found and checked too. A
+# (project.yml), MSBuild's targets (CrestCore), Xcode Cloud (ci_scripts) and
+# the App Store archive workflow's Xcode guard, which runs before mise. The
+# modules they import from their own folder are found and checked too. A
 # script added to one of those builds joins this list.
 ENTRY_POINTS = (
+    "Scripts/app-store-archive.py",
     "Scripts/control-plane/build-apple-core.py",
     "Scripts/control-plane/package-apple-core.py",
     "Scripts/control-plane/fetch-content-filter.py",

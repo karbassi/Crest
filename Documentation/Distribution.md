@@ -84,9 +84,9 @@ preflight stops a publication whose version isn't above everything the
 channel's appcast offers, unless the commit is the one the channel already
 publishes; an experimental build is compared only with its own branch's builds,
 which it may tie. A Stable tag must be `v` plus its commit's version, on a
-commit on main's first-parent history. Xcode Cloud computes the same version
-for the commit it archives and stamps it into its ephemeral checkout. Local and
-Xcode builds show the anchor version with build `1`.
+commit on main's first-parent history. The **App Store archive** workflow, and
+Xcode Cloud until it is retired, computes the same version for the commit it
+archives. Local and Xcode builds show the anchor version with build `1`.
 
 Distributed build numbers add the GitHub Actions run number to Crest's
 public-repository build epoch. The epoch keeps Sparkle ordering strictly
@@ -315,6 +315,39 @@ publication keeps only the latest queued public commit when merges arrive
 faster than Apple notarization. Stable, nightly, and development builds default
 to their own channel, and experimental builds default to Development. An
 existing user choice remains authoritative.
+
+## App Store archives
+
+The **App Store archive** workflow (`.github/workflows/app-store.yml`) builds the iPhone and iPad app for App Store Connect. It replaces the manual Xcode Cloud workflow and keeps its guards. A maintainer starts it by hand from `main` or a tag and picks `ios`, `macos` or `both`. It refuses any other repository, ref or Xcode: the commit must be on main's first-parent history (`crest_version.py --on-main`), and Xcode must be at least the `xcodeVersion` that `project.yml` pins and either a release build or a release candidate Apple accepts for submission (`Scripts/app-store-archive.py xcode`).
+
+The `ios` job generates the project with `prepare-apple-build` and archives `CrestMobile`. It passes the commit's version and the build number to `xcodebuild` as command-line settings, so the archive gets them without any tracked file changing. Before exporting, it checks that the archived app is `com.pauldavis.crest` with exactly that version and build (`Scripts/app-store-archive.py archive`). It then exports with `method` `app-store-connect` and `destination` `upload`, keeping the archive's version and build, and uploads to App Store Connect, where the build reaches TestFlight. With `upload` turned off it exports the build without uploading it. Signing is automatic and goes through the App Store Connect API key. The archive is signed with the imported Apple Development identity, and the export with the team's cloud-managed Apple Distribution certificate. Xcode fetches the App Store profiles for the app and its share extension itself, so no profile is stored as a secret. Only App Store and development profiles carry Crest's Default Web Browser entitlement, so the workflow never exports for ad hoc distribution.
+
+The `macos` job archives the `Crest` scheme unsigned and runs the same version check. It uploads nothing, because the Mac app ships only through Developer ID.
+
+The build number is `CREST_APP_STORE_BUILD_OFFSET` plus the workflow's run number. App Store Connect accepts only a build number above every build already uploaded for a version, and Xcode Cloud has already uploaded builds numbered up to its last `CI_BUILD_NUMBER`, so the offset keeps this workflow's numbers above that one. Every run, including one that fails, uses up its number. A rerun uses the same number again, so rerun only an attempt that uploaded nothing.
+
+The archive job runs in the `app-store` environment and reads these secrets and the variable:
+
+| Name | Kind | Purpose and how to create it |
+| --- | --- | --- |
+| `APP_STORE_CONNECT_API_KEY_ID` | secret | In App Store Connect, open Users and Access › Integrations › App Store Connect API › Team Keys and generate a key with **Admin** access, the access Xcode needs for cloud-managed distribution signing. This is the key's ID. |
+| `APP_STORE_CONNECT_API_ISSUER_ID` | secret | The Issuer ID shown above the Team Keys list. |
+| `APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64` | secret | The key's `.p8` file, which App Store Connect lets you download only once, base64 encoded: `base64 -i AuthKey_<key ID>.p8`. |
+| `APPLE_DEVELOPMENT_P12_BASE64` | secret | An Apple Development certificate for team `3U2R97HLXF` with its private key. Create it in Xcode › Settings › Accounts › Manage Certificates, or under Certificates in the Apple Developer account from a Keychain Access signing request. Export the certificate and key from Keychain Access as a password-protected `.p12`, then run `base64 -i <file>.p12`. |
+| `APPLE_DEVELOPMENT_P12_PASSWORD` | secret | The password that `.p12` was exported with. |
+| `CREST_APP_STORE_BUILD_OFFSET` | variable | A whole number at least as high as the last Xcode Cloud build number, which App Store Connect shows under TestFlight and Xcode Cloud under Builds. Set it under the repository's Actions variables. |
+
+The API key names match the production release's. Secrets set on the `app-store` environment take precedence over repository secrets with the same names, so an Admin key can stay scoped to this environment. Create the environment under Settings › Environments and limit its deployment refs to `main` and tags.
+
+Before the first upload:
+
+1. create the `app-store` environment with the five secrets, and set `CREST_APP_STORE_BUILD_OFFSET`;
+2. confirm that the `com.pauldavis.crest` App ID keeps the capabilities Xcode Cloud signed with, including the managed Default Web Browser entitlement;
+3. dispatch the workflow from `main` with `ios` and `upload` off. The run must archive, pass the version check, and export a signed `.ipa`;
+4. dispatch it again with `upload` on, then confirm in App Store Connect that the build appears under TestFlight with the version and build number in the run summary and finishes processing;
+5. dispatch `macos` once to confirm the Mac archive still builds.
+
+Retire Xcode Cloud only after a GitHub Actions upload has finished processing in App Store Connect. First disable the Xcode Cloud workflow in App Store Connect (Xcode Cloud › Manage Workflows), so it cannot upload builds with overlapping numbers. Then, in a single pull request, delete `ci_scripts/` and `Crest.xcodeproj/xcshareddata/xcodecloud/manifest.json` together with the `.gitignore` exception for that manifest and `Scripts/Tests/test_xcode_cloud_configuration.py`, moving that file's shared-scheme archive test into `Scripts/Tests/test_app_store_archive.py`. The same pull request removes the remaining references to Xcode Cloud and `ci_scripts/` in `Scripts/ci-changed-areas.py`, `Scripts/release_note_catalog.py`, `Scripts/check-python-compat.py`, `Scripts/crest_version.py`, `.config/mise/tasks-repository.toml`, `CONTRIBUTING.md`, `Documentation/RepositoryGuardrails.md` and this document.
 
 ## Local macOS iteration
 

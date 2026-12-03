@@ -1,0 +1,276 @@
+name: App Store archive
+run-name: App Store • ${{ inputs.platform }} • ${{ github.ref_name }}
+
+# Archives Crest for App Store Connect and uploads the iPhone and iPad build
+# to TestFlight. It replaces the manual Xcode Cloud workflow and keeps its
+# guards: manual start, Crest's own repository, a submission-supported Xcode,
+# the exact commit, and an archive whose version is the one git gives it.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: The apps to archive
+        required: true
+        default: ios
+        type: choice
+        options:
+          - ios
+          - macos
+          - both
+      upload:
+        description: Upload the iPhone and iPad build to App Store Connect (off exports it only)
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crest-app-store
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Resolve App Store build
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    outputs:
+      build_number: ${{ steps.build.outputs.build_number }}
+      marketing_version: ${{ steps.build.outputs.marketing_version }}
+      matrix: ${{ steps.build.outputs.matrix }}
+      source_sha: ${{ steps.build.outputs.source_sha }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version, build number, and platforms
+        id: build
+        shell: bash
+        env:
+          BUILD_OFFSET: ${{ vars.CREST_APP_STORE_BUILD_OFFSET }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REPOSITORY" != "crest-browser/Crest" ]]; then
+            printf 'App Store archives build only from crest-browser/Crest; this is %s.\n' "$GITHUB_REPOSITORY" >&2
+            exit 1
+          fi
+
+          # Every commit on main has its own version, so an archive comes from
+          # main or a tag on main's first-parent history; a branch would share
+          # its merge base's version with the main commit that build belongs to.
+          if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF_TYPE" != "tag" ]]; then
+            printf 'App Store archives run from main or a tag; %s is neither.\n' "$GITHUB_REF" >&2
+            exit 1
+          fi
+          marketing_version="$(python3 Scripts/crest_version.py --on-main)"
+
+          # App Store Connect accepts only a build number above every build
+          # already uploaded for the version. The offset keeps this workflow's
+          # run numbers above the last Xcode Cloud CI_BUILD_NUMBER.
+          if [[ ! "$BUILD_OFFSET" =~ ^[0-9]+$ ]]; then
+            printf 'Set the CREST_APP_STORE_BUILD_OFFSET repository variable above the last Xcode Cloud build number.\n' >&2
+            exit 1
+          fi
+          build_number="$((BUILD_OFFSET + GITHUB_RUN_NUMBER))"
+
+          ios='{"platform":"ios","scheme":"CrestMobile","destination":"generic/platform=iOS","signs":true}'
+          # The Mac app ships through Developer ID only, so its archive is
+          # built unsigned to check that it compiles and carries this version.
+          macos='{"platform":"macos","scheme":"Crest","destination":"generic/platform=macOS","signs":false}'
+          case "$PLATFORM" in
+            ios) matrix="{\"include\":[$ios]}" ;;
+            macos) matrix="{\"include\":[$macos]}" ;;
+            both) matrix="{\"include\":[$ios,$macos]}" ;;
+            *) printf 'Unknown platform %s.\n' "$PLATFORM" >&2; exit 1 ;;
+          esac
+
+          {
+            printf 'build_number=%s\n' "$build_number"
+            printf 'marketing_version=%s\n' "$marketing_version"
+            printf 'matrix=%s\n' "$matrix"
+            printf 'source_sha=%s\n' "$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          printf 'Crest %s (%s) from %s\n' "$marketing_version" "$build_number" "$GITHUB_REF" >> "$GITHUB_STEP_SUMMARY"
+
+  archive:
+    name: Archive ${{ matrix.platform }}
+    needs: preflight
+    runs-on: xcode-27
+    timeout-minutes: 120
+    environment: app-store
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.preflight.outputs.matrix) }}
+    env:
+      BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+      MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
+      SCHEME: ${{ matrix.scheme }}
+      DESTINATION: ${{ matrix.destination }}
+      SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+          fetch-depth: 0
+
+      - name: Check the commit and Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 Scripts/app-store-archive.py xcode
+          release_root="$RUNNER_TEMP/crest-app-store"
+          mkdir -p "$release_root"
+          {
+            printf 'RELEASE_ROOT=%s\n' "$release_root"
+            printf 'ARCHIVE_PATH=%s\n' "$release_root/$SCHEME.xcarchive"
+            printf 'KEYCHAIN_PATH=%s\n' "$RUNNER_TEMP/crest-app-store.keychain-db"
+            printf 'ORIGINAL_KEYCHAIN=%s\n' "$(security default-keychain -d user | sed -e 's/^[[:space:]]*"//' -e 's/"$//')"
+          } >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/prepare-apple-build
+
+      # Xcode signs the archive for development and the export for
+      # distribution, with automatic signing through the App Store Connect
+      # API key. The imported development identity keeps Xcode from creating
+      # a new certificate on every run; distribution uses the team's
+      # cloud-managed certificate.
+      - name: Install signing credentials
+        if: matrix.signs
+        shell: bash
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
+          APPLE_DEVELOPMENT_P12_BASE64: ${{ secrets.APPLE_DEVELOPMENT_P12_BASE64 }}
+          APPLE_DEVELOPMENT_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPMENT_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 \
+              APPLE_DEVELOPMENT_P12_BASE64 APPLE_DEVELOPMENT_P12_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              printf 'Set the %s secret for the app-store environment.\n' "$name" >&2
+              exit 1
+            fi
+          done
+
+          api_key_path="$RELEASE_ROOT/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          p12_path="$RELEASE_ROOT/apple-development.p12"
+          keychain_password="$(openssl rand -hex 24)"
+          (
+            umask 077
+            printf '%s' "$APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64" | base64 -D > "$api_key_path"
+            printf '%s' "$APPLE_DEVELOPMENT_P12_BASE64" | base64 -D > "$p12_path"
+          )
+
+          security create-keychain -p "$keychain_password" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$keychain_password" "$KEYCHAIN_PATH"
+          security import "$p12_path" \
+            -k "$KEYCHAIN_PATH" \
+            -P "$APPLE_DEVELOPMENT_P12_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$keychain_password" \
+            "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "$ORIGINAL_KEYCHAIN"
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+          rm -f "$p12_path"
+
+          if ! security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -q '"Apple Development: '; then
+            printf 'APPLE_DEVELOPMENT_P12_BASE64 holds no valid Apple Development identity.\n' >&2
+            exit 1
+          fi
+          printf 'API_KEY_PATH=%s\n' "$api_key_path" >> "$GITHUB_ENV"
+
+      - name: Archive
+        shell: bash
+        env:
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          SIGNS: ${{ matrix.signs }}
+        run: |
+          set -euo pipefail
+          if [[ "$SIGNS" == "true" ]]; then
+            signing=(
+              -allowProvisioningUpdates
+              -authenticationKeyPath "$API_KEY_PATH"
+              -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID"
+              -authenticationKeyIssuerID "$APP_STORE_CONNECT_API_ISSUER_ID"
+              CODE_SIGN_STYLE=Automatic
+            )
+          else
+            signing=(CODE_SIGNING_ALLOWED=NO)
+          fi
+          # Settings on the command line reach every target, so the app and
+          # its extensions share the version and build; the checkout's
+          # Config/Version.xcconfig and CURRENT_PROJECT_VERSION stay as they are.
+          xcodebuild archive \
+            -project Crest.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "$DESTINATION" \
+            -archivePath "$ARCHIVE_PATH" \
+            -derivedDataPath "$RUNNER_TEMP/crest-app-store-derived-data" \
+            "${signing[@]}" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+      - name: Check the archived version
+        shell: bash
+        run: python3 Scripts/app-store-archive.py archive --archive "$ARCHIVE_PATH" --build "$BUILD_NUMBER"
+
+      - name: Export for App Store Connect
+        if: matrix.signs
+        shell: bash
+        env:
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          set -euo pipefail
+          if [[ "$UPLOAD" == "true" ]]; then destination=upload; else destination=export; fi
+          team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' project.yml)"
+          test -n "$team_id"
+          # Xcode keeps the version and build the archive carries.
+          export_options="$RELEASE_ROOT/ExportOptions.plist"
+          plutil -create xml1 "$export_options"
+          plutil -insert method -string app-store-connect "$export_options"
+          plutil -insert destination -string "$destination" "$export_options"
+          plutil -insert signingStyle -string automatic "$export_options"
+          plutil -insert teamID -string "$team_id" "$export_options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$export_options"
+          plutil -insert uploadSymbols -bool YES "$export_options"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$RELEASE_ROOT/export" \
+            -exportOptionsPlist "$export_options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$API_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_API_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_API_ISSUER_ID"
+          if [[ "$UPLOAD" == "true" ]]; then
+            printf 'Uploaded %s %s (%s) to App Store Connect.\n' "$SCHEME" "$MARKETING_VERSION" "$BUILD_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Exported %s %s (%s) without uploading.\n' "$SCHEME" "$MARKETING_VERSION" "$BUILD_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Remove signing credentials and build data
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${ORIGINAL_KEYCHAIN:-}" ]]; then
+            security default-keychain -d user -s "$ORIGINAL_KEYCHAIN" >/dev/null 2>&1 || true
+          fi
+          if [[ -n "${KEYCHAIN_PATH:-}" ]]; then
+            security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
+          fi
+          find \
+            "$RUNNER_TEMP/crest-app-store" \
+            "$RUNNER_TEMP/crest-app-store-derived-data" \
+            -depth -delete 2>/dev/null || true
