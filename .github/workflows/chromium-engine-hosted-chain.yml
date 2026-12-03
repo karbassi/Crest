@@ -1,7 +1,7 @@
 name: Compile one engine architecture on hosted runners
 
 # One architecture's compile for chromium-engine-hosted.yml. A hosted macOS
-# job may run for six hours and the compile takes longer, so each job here
+# job may run for six hours and the compile can take longer, so each job here
 # compiles until BUILD_MINUTES after it started, packs its output and hands it
 # to the next, which carries on where it stopped. The job that finishes packs
 # the finished output, which the merge job takes, and the jobs after it are
@@ -15,6 +15,10 @@ on:
         type: string
       source_sha:
         description: The Crest commit the engine builds from
+        required: true
+        type: string
+      runner:
+        description: The macOS runner every job uses; the same in each, as the output's build files expect
         required: true
         type: string
     outputs:
@@ -38,7 +42,7 @@ env:
 jobs:
   part-01:
     name: Compile 1
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env:
       PART: "01"
@@ -105,7 +109,7 @@ jobs:
     name: Compile 2
     needs: part-01
     if: needs.part-01.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "02", PREVIOUS: "01" }
     outputs: &outputs
@@ -117,7 +121,7 @@ jobs:
     name: Compile 3
     needs: part-02
     if: needs.part-02.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "03", PREVIOUS: "02" }
     outputs: *outputs
@@ -127,7 +131,7 @@ jobs:
     name: Compile 4
     needs: part-03
     if: needs.part-03.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "04", PREVIOUS: "03" }
     outputs: *outputs
@@ -137,7 +141,7 @@ jobs:
     name: Compile 5
     needs: part-04
     if: needs.part-04.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "05", PREVIOUS: "04" }
     outputs: *outputs
@@ -147,7 +151,7 @@ jobs:
     name: Compile 6
     needs: part-05
     if: needs.part-05.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "06", PREVIOUS: "05" }
     outputs: *outputs
@@ -157,7 +161,7 @@ jobs:
     name: Compile 7
     needs: part-06
     if: needs.part-06.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "07", PREVIOUS: "06" }
     outputs: *outputs
@@ -167,7 +171,7 @@ jobs:
     name: Compile 8
     needs: part-07
     if: needs.part-07.outputs.status == 'running'
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     env: { PART: "08", PREVIOUS: "07" }
     outputs: *outputs
