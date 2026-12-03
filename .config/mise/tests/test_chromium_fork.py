@@ -15,11 +15,10 @@ from unittest import mock
 TASKS = Path(__file__).resolve().parents[1] / "tasks"
 sys.path.insert(0, str(TASKS.parent / "lib"))
 import chromium_fork
-from chromium_fork import (ADVANCING, ENGINE, Workspace, advance_obstacles, check_build_patches, prepare_update,
-                           prune_downloads, prune_sources, rebase_patches, refresh_host_inputs, remember_host_times,
+from chromium_fork import (ADVANCING, ENGINE, Workspace, prune_downloads, prune_sources, remember_host_times,
                            restore_host_base, restore_host_times, select_update, sha256, stable_milestone)
-from chromium_artifact import release_ready
-from chromium_engine import asset_name, host_patch
+import chromium_engine
+from chromium_engine import asset_name, host_patch, release_ready
 
 spec = importlib.util.spec_from_file_location("publish_chromium_update", TASKS.parent / "publish/engine-update.py")
 publication = importlib.util.module_from_spec(spec)
@@ -27,6 +26,11 @@ spec.loader.exec_module(publication)
 spec = importlib.util.spec_from_file_location("resolve_chromium_upstream", TASKS / "engine/resolve-upstream.py")
 resolution = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(resolution)
+spec = importlib.util.spec_from_file_location("chromium_fork_task", TASKS / "engine/fork.py")
+fork = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fork)
+advance_obstacles, check_build_patches, prepare_update = fork.advance_obstacles, fork.check_build_patches, fork.prepare_update
+rebase_patches, refresh_host_inputs = fork.rebase_patches, fork.refresh_host_inputs
 
 
 def note(title, text):
@@ -174,6 +178,16 @@ class WorkspaceTests(unittest.TestCase):
 
 
 class UpdatePlanTests(unittest.TestCase):
+    def test_an_update_reads_the_mac_toolchains_from_deps_as_preparation_does(self):
+        deps = b'''deps = {
+  "src/third_party/llvm-build": {"dep_type": "gcs", "bucket": "b", "condition": "host_os == 'mac'",
+                                 "objects": [{"object_name": "mac.tar.xz"},
+                                             {"object_name": "x64.tar.xz", "condition": "host_cpu == 'x64'"}]},
+  "src/third_party/linux-tool": {"dep_type": "gcs", "bucket": "b", "condition": "host_os == 'linux'", "objects": []},
+}
+'''
+        self.assertEqual(fork.deps_dependencies(deps), {"src/third_party/llvm-build": ("b", [{"object_name": "mac.tar.xz"}])})
+
     def test_only_a_same_toolchain_fix_advances_the_built_tree(self):
         tool = {"package": "infra/tools/go", "version": "1", "sha256": "a" * 64}
         lock = {"chromium": {"version": "157.0.8103.51"}, "dependencies": ["src/third_party/llvm-build"],
@@ -286,7 +300,7 @@ class UpdatePlanTests(unittest.TestCase):
                 "after": sha256(source / "patched.cc")}}}))
             os.utime(source / "same.cc", (1, 1))
             target = pin("157.0.8103.80", release)
-            self.assertEqual(pinned.advance(target, previous), {"changed": 9, "removed": 3})
+            self.assertEqual(fork.advance(pinned, target, previous), {"changed": 9, "removed": 3})
             advanced = target.source
             self.assertFalse(pinned.directory.exists())
             self.assertFalse((target.directory / ADVANCING).exists())
@@ -335,10 +349,10 @@ class UpdatePlanTests(unittest.TestCase):
             pinned.directory.mkdir(parents=True)
             (pinned.directory / "prepared.json").write_text("{}")
             plan = {"path": "advance", "blocked": False, "report": "report"}
-            with (mock.patch.object(chromium_fork, "plan_update", return_value=(plan, candidate)),
-                  mock.patch.object(Workspace, "advance") as advance, mock.patch.object(Workspace, "prepare") as prepare,
-                  mock.patch.object(chromium_fork, "refresh_host_inputs"),
-                  mock.patch.object(chromium_fork, "prune_sources", return_value=[]),
+            with (mock.patch.object(fork, "plan_update", return_value=(plan, candidate)),
+                  mock.patch.object(fork, "advance") as advance, mock.patch.object(Workspace, "prepare") as prepare,
+                  mock.patch.object(fork, "refresh_host_inputs"),
+                  mock.patch.object(fork, "prune_sources", return_value=[]),
                   mock.patch("builtins.print")):
                 prepare_update(repo, workspace, "157.0.8103.80")
             # No installed host to reverse: the update prepares a fresh source instead.
@@ -346,7 +360,7 @@ class UpdatePlanTests(unittest.TestCase):
             prepare.assert_called_once()
             (repo / ENGINE / "source.lock.json").write_text(json.dumps(lock))
             (pinned.directory / ADVANCING).write_text("{}")
-            with (mock.patch.object(chromium_fork, "plan_update", return_value=(plan, candidate)),
+            with (mock.patch.object(fork, "plan_update", return_value=(plan, candidate)),
                   mock.patch("builtins.print"), self.assertRaises(ValueError)):
                 prepare_update(repo, workspace, "157.0.8103.80")
             self.assertEqual(json.loads((repo / ENGINE / "source.lock.json").read_text()), lock)
@@ -377,17 +391,17 @@ class UpdatePlanTests(unittest.TestCase):
             pinned = mock.Mock(directory=pinned_directory)
             release = mock.Mock(directory=release_directory, lock={"chromium": {"version": "158.0.8127.37"}})
             full = mock.Mock(free=20 * 1024**3)
-            with mock.patch.object(chromium_fork.shutil, "disk_usage", return_value=full), \
-                    mock.patch.object(chromium_fork, "building", return_value=False), \
-                    mock.patch.object(chromium_fork.chromium_artifact, "published_release", return_value=None):
+            with mock.patch.object(fork.shutil, "disk_usage", return_value=full), \
+                    mock.patch.object(fork, "building", return_value=False), \
+                    mock.patch.object(chromium_engine, "published_release", return_value=None):
                 with self.assertRaisesRegex(ValueError, "needs 50 GiB free and 20 GiB is free"):
-                    chromium_fork.make_room_for_milestone(root, pinned, release, "k" * 64, "owner/repo")
+                    fork.make_room_for_milestone(root, pinned, release, "k" * 64, "owner/repo")
                 self.assertTrue(pinned_directory.is_dir())
-            with mock.patch.object(chromium_fork.shutil, "disk_usage", return_value=full), \
-                    mock.patch.object(chromium_fork, "building", return_value=False), \
-                    mock.patch.object(chromium_fork.chromium_artifact, "release_ready", return_value=True), \
-                    mock.patch.object(chromium_fork.chromium_artifact, "published_release", return_value={}):
-                self.assertEqual(chromium_fork.make_room_for_milestone(root, pinned, release, "k" * 64, "owner/repo"),
+            with mock.patch.object(fork.shutil, "disk_usage", return_value=full), \
+                    mock.patch.object(fork, "building", return_value=False), \
+                    mock.patch.object(chromium_engine, "release_ready", return_value=True), \
+                    mock.patch.object(chromium_engine, "published_release", return_value={}):
+                self.assertEqual(fork.make_room_for_milestone(root, pinned, release, "k" * 64, "owner/repo"),
                                  ["a" * 20])
             self.assertFalse(pinned_directory.exists())
 
@@ -476,6 +490,28 @@ class StableEngineKeyTests(unittest.TestCase):
             with mock.patch.object(chromium_fork, "run", return_value=json.dumps([{"tagName": "v0.1.0"}])):
                 key = chromium_fork.stable_engine_key(repo, "crest-browser/Crest")
             self.assertEqual(key, hashlib.sha256(b"released\n").hexdigest())
+
+    def test_a_release_is_keyed_without_this_checkouts_modules(self):
+        # This checkout has already imported its own input_key; the release must get the one it shipped.
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+
+            def git(*arguments):
+                subprocess.run(["git", "-C", str(repo), *arguments], check=True, capture_output=True)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.com")
+            git("config", "user.name", "Test")
+            lib = repo / ".config/mise/lib"
+            lib.mkdir(parents=True)
+            (lib / "input_key.py").write_text('def released_key():\n    return "released"\n')
+            (lib / "chromium_engine.py").write_text(
+                'from input_key import released_key\nINPUTS = ()\ndef engine_key(repo):\n    return released_key()\n')
+            git("add", "-A")
+            git("commit", "-qm", "Release")
+            git("tag", "v0.1.0")
+            with mock.patch.object(chromium_fork, "run", return_value=json.dumps([{"tagName": "v0.1.0"}])):
+                self.assertEqual(chromium_fork.stable_engine_key(repo, "crest-browser/Crest"), "released")
 
 
 if __name__ == "__main__":

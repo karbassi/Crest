@@ -132,8 +132,8 @@ if [[ -n "${CREST_CHROMIUM_APP:-}" ]]; then
   engine_path="$(cd "$CREST_CHROMIUM_APP" 2>/dev/null && pwd -P || echo "$CREST_CHROMIUM_APP")"
   engine_label="local engine at $engine_path"
 else
-  engine_tag="$(python3 .config/mise/lib/chromium_engine.py tag)"
-  engine_asset="$(python3 .config/mise/lib/chromium_engine.py asset)"
+  engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
+  engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
   engine_path="$engine_cache_root/$engine_tag/Chromium.app"
   engine_label="$engine_tag"
   if [[ ! -d "$engine_path" ]]; then

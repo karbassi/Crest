@@ -22,8 +22,6 @@ It runs under the Python 3.9 that Xcode's build phases find.
 """
 import json
 from pathlib import Path
-import re
-import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,83 +74,3 @@ def checksum_name(key: str, family: str) -> str:
 
 def checksum_text(digest: str, archive: str) -> str:
     return f"{digest}  {archive}\n"
-
-
-def build(repo: Path, output: Path, family: str) -> dict:
-    """Builds every library of `family` into its archive in `output`, beside
-    the archive's `.sha256` manifest. Answers what the archive holds."""
-    key = artifact_key(repo)
-    entry = package(repo, output / asset_name(key, family), family)
-    # Path.write_text takes no newline before Python 3.10.
-    with (output / checksum_name(key, family)).open("w", encoding="utf-8", newline="\n") as stream:
-        stream.write(checksum_text(entry["sha256"], entry["archive"]))
-    return entry
-
-
-def write_lock(key: str, repo: Path = REPOSITORY):
-    with (repo / LOCK).open("w", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps({"key": key}, indent=2) + "\n")
-
-
-NOTICES = "ThirdParty/ContentFilter-LICENSES.txt"
-LICENSE_FILES = ("LICENSE", "LICENCE", "COPYING", "UNLICENSE")
-
-
-def crates(repo: Path = REPOSITORY) -> list:
-    """Every crate Cargo.lock resolves, other than Crest's own, as (name, version)."""
-    text = (repo / CRATE / "Cargo.lock").read_text()
-    found = re.findall(r'^\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"', text, re.MULTILINE)
-    return sorted((name, version) for name, version in found if name != "crest-content-filter")
-
-
-def notices(repo: Path = REPOSITORY) -> str:
-    """The license texts of every crate the content filter is built from,
-    each distinct text once with the crates it covers. A crate that ships no
-    license file is covered by its declared license's standard text."""
-    metadata = json.loads(subprocess.run([cargo(repo), "metadata", "--format-version", "1", "--locked"],
-                                         cwd=repo / CRATE, env=cargo_environment(repo), check=True,
-                                         capture_output=True, text=True).stdout)
-    packages = {(package["name"], package["version"]): package for package in metadata["packages"]}
-    texts, standard = {}, {}
-    for name, version in crates(repo):
-        package = packages[(name, version)]
-        folder = Path(package["manifest_path"]).parent
-        files = sorted(path for path in folder.iterdir() if path.name.upper().startswith(LICENSE_FILES))
-        for path in files:
-            text = path.read_text(errors="replace").strip()
-            texts.setdefault(text, []).append(f"{name} {version} ({package['license']})")
-            if path.name.upper() in ("LICENSE-APACHE", "LICENSE-MIT"):
-                standard.setdefault(path.name.upper(), text)
-        if not files:
-            texts.setdefault(("missing", name, version, package["license"], ", ".join(package["authors"])), [])
-    sections = []
-    for text, covered in texts.items():
-        if isinstance(text, tuple):
-            _, name, version, license_name, authors = text
-            body = standard["LICENSE-APACHE" if "Apache" in license_name else "LICENSE-MIT"]
-            # The borrowed text's copyright lines name another crate's authors.
-            lines = [line for line in body.splitlines() if not line.startswith("Copyright ")]
-            if "Apache" not in license_name:
-                lines.insert(lines.index("") + 1 if "" in lines else 0, f"Copyright (c) {authors}")
-            body = "\n".join(lines)
-            sections.append(f"{name} {version} ({license_name}) ships no license file; its authors, "
-                            f"{authors}, publish it under {license_name}:\n\n{body}")
-        else:
-            sections.append("Applies to " + ", ".join(covered) + ":\n\n" + text)
-    heading = ("Crest's content filter (CrestCore/native/ContentFilter) is built from Brave's adblock engine and "
-               "the Rust crates below, each under the license that follows its name.")
-    return heading + "\n\n" + ("\n\n" + "=" * 78 + "\n\n").join(sections) + "\n"
-
-
-def published(repository: str, key: str) -> bool:
-    """Whether every family's archive and manifest is released under `key`."""
-    result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release_tag(key)}"],
-                            capture_output=True, text=True)
-    if result.returncode:
-        if "(HTTP 404)" in result.stderr:
-            return False
-        raise SystemExit(f"Cannot inspect the content filter release: {result.stderr.strip()}")
-    release = json.loads(result.stdout)
-    names = {item["name"] for item in release.get("assets", []) if item.get("state") == "uploaded"}
-    expected = {name for family in FAMILY_HOSTS for name in (asset_name(key, family), checksum_name(key, family))}
-    return not release.get("draft") and key in (release.get("body") or "") and expected <= names

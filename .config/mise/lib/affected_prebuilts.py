@@ -25,8 +25,8 @@ REPO = chromium_engine.REPO
 SCRIPTS = (".config/mise/lib", ".config/prebuilt", "Scripts/control-plane")
 
 
-def git(*args, check=True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, check=check)
+def git(*args, check=True, repo=REPO) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=check)
 
 
 def merge_base(base: str) -> str:
@@ -36,11 +36,12 @@ def merge_base(base: str) -> str:
     return result.stdout.decode().strip()
 
 
-def extract(commit: str, paths, into: Path):
+def extract(commit: str, paths, into: Path, repo=REPO):
     """The tracked files under `paths` at `commit`, written into `into`; a path the commit lacks is skipped."""
-    present = [path for path in paths if git("cat-file", "-e", f"{commit}:{path}", check=False).returncode == 0]
+    present = [path for path in paths
+               if git("cat-file", "-e", f"{commit}:{path}", check=False, repo=repo).returncode == 0]
     if present:
-        archive = git("archive", "--format=tar", commit, "--", *present).stdout
+        archive = git("archive", "--format=tar", commit, "--", *present, repo=repo).stdout
         with tarfile.open(fileobj=io.BytesIO(archive)) as files:
             files.extractall(into, filter="data")
 
@@ -51,13 +52,17 @@ def run_script(root: Path, code: str, *args):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-ENGINE_INPUTS = """
+# Each snippet runs in the extracted tree, with its script folders first on the path.
+PREAMBLE = f"""
 import json, sys
 from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
+root = Path(sys.argv[1]); sys.path[:0] = [str(root / folder) for folder in {SCRIPTS!r}]
+"""
+ENGINE_INPUTS = PREAMBLE + """
 import chromium_engine as engine
 host = sys.argv[2]
-hosts = getattr(engine, "HOST_INPUTS", {engine.MAC: ()} if hasattr(engine, "MAC") else {})
+# The earliest scripts predate hosts and key only the Mac's engine.
+hosts = getattr(engine, "HOST_INPUTS", None) or {getattr(engine, "MAC", "mac-arm64"): ()}
 if host not in hosts:
     raise SystemExit(1)
 if hasattr(engine, "input_paths"):
@@ -66,39 +71,30 @@ else:
     paths = engine.inputs(host, root) if hasattr(engine, "inputs") else engine.INPUTS
 print(json.dumps(list(paths)))
 """
-ENGINE_KEY = """
-import sys
-from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
+ENGINE_KEY = PREAMBLE + """
 import chromium_engine as engine
 host = sys.argv[2]
 print(engine.engine_key(root, host) if hasattr(engine, "HOST_INPUTS") else engine.engine_key(root))
 """
-FILTER_INPUTS = """
-import json, sys
-from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
+FILTER_INPUTS = PREAMBLE + """
 import content_filter
 print(json.dumps([*content_filter.INPUTS, content_filter.LOCK]))
 """
-FILTER_KEY = """
-import json, sys
-from pathlib import Path
-root = Path(sys.argv[1]); sys.path[:0] = [str(root / ".config/mise/lib"), str(root / ".config/prebuilt"), str(root / "Scripts/control-plane")]
+FILTER_KEY = PREAMBLE + """
 import content_filter
 print(content_filter.artifact_key(root))
 """
 
 
-def commit_keys(commit: str, inputs_code: str, key_code: str, argument: str = ""):
+def commit_keys(commit: str, inputs_code: str, key_code: str, argument: str = "", repo=REPO):
     """What `key_code` prints for the tree at `commit`, keyed by that tree's own scripts, or None."""
     with tempfile.TemporaryDirectory(prefix="crest-prebuilt-base-") as temporary:
         root = Path(temporary)
-        extract(commit, [*SCRIPTS, chromium_engine.ENGINE], root)
+        extract(commit, [*SCRIPTS, chromium_engine.ENGINE], root, repo)
         listed = run_script(root, inputs_code, argument)
         if listed is None:
             return None
-        extract(commit, json.loads(listed), root)
+        extract(commit, json.loads(listed), root, repo)
         return run_script(root, key_code, argument)
 
 

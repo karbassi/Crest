@@ -53,23 +53,28 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 import json
 import pathlib
 import re
 import subprocess
 import sys
 from typing import Optional
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from release_note_catalog import (  # noqa: E402
     VERSION_FILE_PATH,
+    CatalogValidationError,
     ReleaseNoteCatalog,
     ReleaseWriteUp,
     Version,
     VersionNotes,
+    read_blobs,
     read_working_catalog,
 )
-from release_note_publication import published_windows_versions  # noqa: E402
+from release_note_catalog import git as catalog_git  # noqa: E402
+from windows_update_feed import SPARKLE  # noqa: E402
 
 
 SCHEMA = 1
@@ -178,6 +183,43 @@ def version_dates(repository_root: pathlib.Path, catalog: ReleaseNoteCatalog) ->
         if notes.landed is not None:
             dates.setdefault(notes.version, notes.landed)
     return dates
+
+
+def published_windows_versions(
+    repository_root: pathlib.Path, channel: str, feed: str
+) -> dict[Version, str]:
+    """Read each published release from the Windows feed's updates-branch history.
+
+    A Development tag alone identifies a Mac release. The signed Windows
+    enclosure in the feed is written only after Setup is published, and the
+    branch keeps earlier releases even after they rotate out of the feed.
+    """
+    updates = "refs/remotes/origin/updates"
+    if catalog_git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
+        return {}
+    history = catalog_git(
+        repository_root, "log", "--first-parent", "--diff-merges=first-parent",
+        "--diff-filter=AM", "--no-renames", "--no-patch", "--format=%H", updates, "--", feed,
+    )
+    if history.returncode:
+        raise CatalogValidationError(f"cannot read {feed}'s publication history: {history.stderr.strip()}")
+    snapshots = read_blobs(repository_root, [f"{commit}:{feed}" for commit in history.stdout.splitlines()])
+    versions: dict[Version, str] = {}
+    sparkle = f"{{{SPARKLE}}}"
+    for snapshot in snapshots:
+        for item in ElementTree.fromstring(snapshot).findall("./channel/item"):
+            enclosure = item.find("enclosure")
+            if (
+                item.findtext(f"{sparkle}channel") != channel
+                or enclosure is None
+                or enclosure.get(f"{sparkle}os") != "windows"
+                or not enclosure.get(f"{sparkle}edSignature")
+            ):
+                continue
+            version = Version.parse(item.findtext(f"{sparkle}shortVersionString", ""))
+            date = parsedate_to_datetime(item.findtext("pubDate", "")).date().isoformat()
+            versions[version] = min(date, versions.get(version, date))
+    return versions
 
 
 def channel_releases(

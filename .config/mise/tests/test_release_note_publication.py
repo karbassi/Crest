@@ -31,8 +31,7 @@ class ReleaseNotePublicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.catalog_module = load_script_module("release_note_catalog", ".config/mise/lib/release_note_catalog.py")
-        cls.publication = load_script_module("release_note_publication", ".config/mise/lib/release_note_publication.py",
-        )
+        cls.publication = load_script_module("release_publication", ".config/mise/tasks/release/publication.py")
 
     def catalog(self):
         return self.catalog_module.assemble(

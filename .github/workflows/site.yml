@@ -14,7 +14,6 @@ on:
       - ".config/mise/tasks/version.py"
       - ".config/mise/tasks/release/history.py"
       - ".config/mise/lib/release_note_catalog.py"
-      - ".config/mise/lib/release_note_publication.py"
       - ".config/mise/lib/windows_update_feed.py"
   # Each published Mac release adds a release page. A run can fail after its
   # Mac release is out (in its Windows job, say), so every finished run

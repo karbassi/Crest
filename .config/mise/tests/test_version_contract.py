@@ -114,6 +114,16 @@ class VersionContractTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Release must inherit Config/Version.xcconfig", result.stderr)
 
+    def test_static_check_rejects_an_invalid_release_note(self) -> None:
+        fragment = self.fixture_root / "Documentation/ReleaseNotes/changes/broken-note.json"
+        fragment.parent.mkdir(parents=True, exist_ok=True)
+        fragment.write_text('{"entries": [{"id": "broken-note", "category": "renamed", "message": "Broken"}]}\n')
+
+        result = self.run_check("--static")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("broken-note", result.stderr)
+
 
 class ComputedVersionTests(unittest.TestCase):
     """Published builds take their version from git, so it must rise with every commit on main."""

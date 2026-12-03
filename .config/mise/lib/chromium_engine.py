@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Identify the prebuilt Chromium engine a Crest source tree needs.
 
 The engine — Chromium with Crest's host patch and overlay compiled in — takes
@@ -11,11 +10,13 @@ and the host's own inputs, such as the Mac's host header or the Windows host
 profile and the layers it names. Anything else — the Swift UI framework, the desktop interface, the
 native core, packaging — is built per release.
 """
-import argparse
 import json
 from pathlib import Path
-import re
+import subprocess
 
+# The build steps combine patches this way, so the code lives in chromium_host.py, which the key hashes.
+from chromium_host import (  # noqa: F401
+    LAYERS, MAC, host_inputs, host_layers, host_patch, layer_patch, layer_roots, patch_sections)
 from input_key import input_key, location, repository_root
 
 # Every helper app an engine may contain, by what follows "Chromium Helper" in
@@ -36,9 +37,7 @@ ENGINE_HELPER_KINDS = {
     " (Aperitif Alerts)": False,
 }
 
-MAC = "mac-arm64"
 ENGINE = "CrestEngines/Chromium"
-LAYERS = f"{ENGINE}/Layers"
 REPO = repository_root(__file__)
 # The steps that prepare, install the host into, configure and build an
 # engine's source, each a task whose file is an engine input.
@@ -72,30 +71,6 @@ HOST_INPUTS = {
 MOVED_INPUTS = {}
 
 
-def host_layers(host: str = MAC, repo: Path = REPO) -> list[str]:
-    """The layers `host` adds to the shared engine, in the order they apply.
-
-    A layer, `Layers/<name>`, holds what only some hosts compile, as the
-    shared engine directory does for every host: patches listed in its
-    `Patches/series`, overlay sources under `Overlay`, and the reviewed
-    hashes of the files its patches change in `host-inputs.json`, each
-    taken as the layers before it left the file. The desktop shell's
-    sources are a layer Windows and Linux share; Windows' branding is
-    Windows' own. The Mac adds none.
-    """
-    if host == MAC:
-        return []
-    profile = repo / ENGINE / "Hosts" / f"{host}.json"
-    if not profile.is_file():
-        raise SystemExit(f"No host profile at {profile.relative_to(repo)}")
-    return list(json.loads(profile.read_text(encoding="utf-8")).get("layers", []))
-
-
-def layer_roots(host: str = MAC, repo: Path = REPO) -> list[Path]:
-    """The shared engine directory, then each of `host`'s layers, in the order they apply."""
-    return [repo / ENGINE, *(repo / LAYERS / name for name in host_layers(host, repo))]
-
-
 def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
     """Everything compiled into `host`'s engine. The Mac keeps the order it
     had before hosts, its host header among the common inputs."""
@@ -126,71 +101,6 @@ def engine_key(repo: Path, host: str = MAC) -> str:
     return input_key(repo, inputs(host, repo), MOVED_INPUTS, "engine")
 
 
-SECTION = re.compile(r"^--- a/(\S+)\n\+\+\+ b/(\S+)\n", re.MULTILINE)
-
-
-def patch_sections(text: str) -> list[tuple[str, str]]:
-    """Each file a unified diff changes, as (path, that file's diff), in order."""
-    starts = list(SECTION.finditer(text))
-    sections = []
-    for index, start in enumerate(starts):
-        if start[1] != start[2]:
-            raise ValueError(f"A host patch section renames {start[1]}")
-        end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
-        sections.append((start[1], text[start.start():end]))
-    return sections
-
-
-def layer_patch(root: Path) -> str:
-    """One layer's patches, those its `Patches/series` lists, as one diff in order."""
-    patches = root / "Patches"
-    combined = []
-    for line in (patches / "series").read_text(encoding="utf-8").splitlines():
-        name = line.split("#", 1)[0].strip()
-        if not name:
-            continue
-        sections = patch_sections((patches / name).read_text(encoding="utf-8"))
-        files = [path for path, _ in sections]
-        if not sections or len(set(files)) != len(files):
-            raise ValueError(f"{name} must change each of its files exactly once")
-        combined += [section for _, section in sections]
-    return "".join(combined)
-
-
-def host_patch(repo: Path, host: str = MAC) -> str:
-    """`host`'s patches, the shared series and then each of its layers', as one diff in the order they apply.
-
-    A file may appear in more than one patch; a later section applies to the
-    earlier ones' result, so reversing the host reverses the sections' order.
-    """
-    return "".join(layer_patch(root) for root in layer_roots(host, repo))
-
-
-def host_inputs(repo: Path, host: str = MAC) -> dict:
-    """The reviewed hashes of every file `host`'s patches change: as the
-    pinned source holds it, and as the last of its layers leaves it.
-
-    Each layer records a file as the layers before it left it, so a layer
-    whose starting point is not where the one before ends means one of them
-    was reviewed against other bytes.
-    """
-    merged = {}
-    for root in layer_roots(host, repo):
-        recorded = root / "host-inputs.json"
-        layer = json.loads(recorded.read_text(encoding="utf-8"))
-        changed = {path for path, _ in patch_sections(layer_patch(root))}
-        if set(layer) != changed:
-            raise ValueError(f"{recorded.relative_to(repo)} does not cover exactly the files its layer's patches change")
-        for name, states in layer.items():
-            if name not in merged:
-                merged[name] = dict(states)
-            elif merged[name]["after"] != states["before"]:
-                raise ValueError(f"{root.name} starts {name} from other bytes than the layers before it leave")
-            else:
-                merged[name] = {"before": merged[name]["before"], "after": states["after"]}
-    return merged
-
-
 def reversed_patch(text: str) -> str:
     """`text` with its sections in reverse order, for `patch -R`."""
     return "".join(section for _, section in reversed(patch_sections(text)))
@@ -212,15 +122,23 @@ def asset_name(key: str, host: str = MAC) -> str:
     return f"Crest-Chromium-Engine-{key[:16]}-universal.zip" if host == MAC else f"Crest-Chromium-Engine-{key[:16]}-{host}.zip"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("field", choices=["key", "tag", "asset"])
-    parser.add_argument("--repo", type=Path, default=REPO)
-    parser.add_argument("--host", default=MAC, choices=sorted(HOST_INPUTS), help="The engine's host (default: the Mac)")
-    args = parser.parse_args()
-    key = engine_key(args.repo.resolve(), args.host)
-    print({"key": key, "tag": release_tag(key, args.host), "asset": asset_name(key, args.host)}[args.field])
+def release_ready(release, key, host=MAC):
+    """Require a complete published engine matching the full input key."""
+    if release is None or release.get("draft"):
+        return False
+    asset = asset_name(key, host)
+    names = {item["name"] for item in release.get("assets", [])
+             if item.get("state") == "uploaded" and item.get("size", 0) > 0}
+    if key not in (release.get("body") or "") or not {asset, f"{asset}.sha256"} <= names:
+        raise ValueError("Published engine is incomplete or has a different full input key; refusing to replace it")
+    return True
 
 
-if __name__ == "__main__":
-    main()
+def published_release(repository, key, host=MAC):
+    result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release_tag(key, host)}"],
+                            capture_output=True, text=True)
+    if result.returncode:
+        if "(HTTP 404)" in result.stderr:
+            return None
+        raise RuntimeError(f"Cannot inspect the engine release: {result.stderr.strip()}")
+    return json.loads(result.stdout)

@@ -107,7 +107,7 @@ jobs:
         shell: powershell
         run: |
           if (-not $env:CREST_CHROMIUM_WORKSPACE) { throw "Set CREST_CHROMIUM_WORKSPACE on the builder" }
-          $key = py -3 .config/mise/lib/chromium_engine.py key --host win-x64
+          $key = py -3 .config/mise/tasks/engine/key.py key --host win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $source = Join-Path $env:CREST_CHROMIUM_WORKSPACE "$($key.Substring(0,16))/src"
           if (-not (Test-Path $source)) {
