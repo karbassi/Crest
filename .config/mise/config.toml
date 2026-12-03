@@ -13,7 +13,11 @@ idiomatic_version_file_enable_tools = ["dotnet"]
 postinstall = "mise run generate"
 
 [task_config]
-includes = [".config/mise/tasks.toml"]
+includes = [
+  ".config/mise/tasks.toml",
+  ".config/mise/tasks-engine.toml",
+  ".config/mise/tasks-repository.toml",
+]
 
 [tools]
 node = "24.23.0"
