@@ -2,7 +2,7 @@
 """Publish every family's content filter archive as the key's one release.
 
 The `Content filter` workflow runs this in the merge queue and on main, after
-each family's host ran `content_filter.py build` and the workflow attested the
+each family's host ran `mise run filter build` and the workflow attested the
 archives. It publishes only when the sources hash to the lock's key and each
 archive matches the `.sha256` manifest built beside it. Publishing is
 idempotent: an archive already released under its key is never replaced, and
@@ -18,7 +18,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import content_filter  # noqa: E402
-from repository import REPOSITORY  # noqa: E402
+
+REPOSITORY = "crest-browser/Crest"
 
 
 def run(*command, **kwargs):
@@ -53,7 +54,7 @@ def main():
     key = content_filter.artifact_key(repo)
     if content_filter.read_lock(repo)["key"] != key:
         raise SystemExit(f"{content_filter.LOCK} names another key than the sources' {key[:16]}: "
-                         "run content_filter.py lock and commit the lock")
+                         "run `mise run filter lock` and commit the lock")
     tag = content_filter.release_tag(key)
     paths = verified_archives(args.archives, key)
 

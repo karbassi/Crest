@@ -13,7 +13,8 @@ import subprocess
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_fork import REPO, RUNNER_WORK, download, run, sha256, validate_workspace
-from repository import REPOSITORY
+
+REPOSITORY = "crest-browser/Crest"
 
 
 def main():

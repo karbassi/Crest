@@ -30,13 +30,12 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 import crest_version
-from windows_update_feed import RELEASE_PUBLIC_KEY
+from windows_update_feed import CHANNELS, RELEASE_PUBLIC_KEY
 
 REPOSITORY = pathlib.Path(__file__).resolve().parents[4]
 INSTALLER_SCRIPT = REPOSITORY / "CrestDesktop/installer/Crest.iss"
 
 RELEASE_FEED_BASE = "https://updates.crestbrowser.com/"
-CHANNELS = ("stable", "nightly", "development")
 
 # The engine's runtime, by Chromium's installer list. Every file a launch
 # cannot do without is required; the rest ship when the build made them.

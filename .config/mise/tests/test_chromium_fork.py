@@ -365,6 +365,27 @@ class UpdatePlanTests(unittest.TestCase):
                 prepare_update(repo, workspace, "157.0.8103.80")
             self.assertEqual(json.loads((repo / ENGINE / "source.lock.json").read_text()), lock)
 
+    def test_a_removed_overlay_file_already_gone_from_the_source_is_not_an_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repo = root / "repo"
+            (repo / ENGINE / "Patches").mkdir(parents=True)
+            (repo / ENGINE / "Overlay").mkdir()
+            (repo / ENGINE / "Patches/series").write_text("")
+            (repo / ".config/mise/tasks/engine").mkdir(parents=True)
+            (repo / ".config/mise/tasks/engine/prepare.py").write_text("# preparation\n")
+            lock = {"chromium": {"version": "157.0.8103.51"}, "dependencies": [], "cipd": {}, "crestPatches": {}}
+            (repo / ENGINE / "source.lock.json").write_text(json.dumps(lock))
+            (repo / ENGINE / "host-inputs.json").write_text("{}")
+            workspace = Workspace(root / "workspace", repo)
+            workspace.directory.mkdir(parents=True)
+            (workspace.directory / "host.json").write_text(
+                json.dumps({"patch": "", "inputs": {}, "overlay": {"chrome/browser/ui/crest/gone.cc": "digest"}}))
+            with mock.patch.object(chromium_fork, "building", return_value=False), \
+                    mock.patch.object(Workspace, "script"):
+                workspace.apply_host()
+            self.assertEqual(json.loads((workspace.directory / "host.json").read_text())["overlay"], {})
+
     def test_every_overlay_source_must_be_compiled_into_the_browser(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

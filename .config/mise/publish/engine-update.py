@@ -75,12 +75,12 @@ def carry_plan(report, early=False):
             # Upstream has every section of this patch, so it leaves the series.
             (patches / patch.name).unlink(missing_ok=True)
             retired.add(patch.name)
-        paths.add(str(ENGINE / "Patches" / patch.name))
+        paths.add(f"{ENGINE}/Patches/{patch.name}")
     if retired:
         series = patches / "series"
         series.write_text("".join(line for line in series.read_text().splitlines(keepends=True)
                                   if line.split("#", 1)[0].strip() not in retired))
-        paths.add(str(ENGINE / "Patches/series"))
+        paths.add(f"{ENGINE}/Patches/series")
     return plan, paths
 
 
@@ -114,7 +114,7 @@ def main():
                                engine_key=chromium_engine.engine_key(REPO))
         except ValueError as error:
             parser.error(str(error))
-        paths = {str(ENGINE / "source.lock.json"), str(ENGINE / "host-inputs.json")}
+        paths = {f"{ENGINE}/source.lock.json", f"{ENGINE}/host-inputs.json"}
         branch, receipt = f"{UPDATE_BRANCH}{version}-{args.base_sha[:12]}", read_json(args.receipt)
     else:
         if run("git", "status", "--porcelain", capture=True).strip():

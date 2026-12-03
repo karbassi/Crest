@@ -23,15 +23,14 @@ import urllib.parse
 
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
-from crest_version import VersionError, place
+from crest_version import Version, VersionError, place
 from release_note_catalog import (
     LEGACY_CATALOG_PATH,
     CatalogValidationError,
     ReleaseNoteEntry,
-    Version,
+    file_at,
     read_catalog_at,
 )
-from release_note_catalog import git as catalog_git
 
 
 PLATFORM = "mac"
@@ -69,10 +68,10 @@ MAX_HIGHLIGHTS = 12
 
 def legacy_entries_at(repository_root: pathlib.Path, treeish: str) -> Optional[dict[str, tuple[str, str]]]:
     """Category and message of each entry in a commit that still has the single catalog file."""
-    result = catalog_git(repository_root, "show", f"{treeish}:{LEGACY_CATALOG_PATH}")
-    if result.returncode != 0:
+    contents = file_at(repository_root, f"{treeish}:{LEGACY_CATALOG_PATH}")
+    if contents is None:
         return None
-    entries = json.loads(result.stdout)["entries"]
+    entries = json.loads(contents)["entries"]
     return {identifier: (entry["category"], entry["message"]) for identifier, entry in entries.items()}
 
 

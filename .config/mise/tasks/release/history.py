@@ -63,14 +63,12 @@ from typing import Optional
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+from crest_version import VERSION_FILE_PATH, Version, read_blobs  # noqa: E402
 from release_note_catalog import (  # noqa: E402
-    VERSION_FILE_PATH,
     CatalogValidationError,
     ReleaseNoteCatalog,
     ReleaseWriteUp,
-    Version,
     VersionNotes,
-    read_blobs,
     read_working_catalog,
 )
 from release_note_catalog import git as catalog_git  # noqa: E402

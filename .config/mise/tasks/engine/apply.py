@@ -21,8 +21,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-import chromium_engine  # noqa: E402
 import chromium_host  # noqa: E402
+from chromium_host import host_patch, layer_patch, layer_roots, patch_sections  # noqa: E402
 
 # The engine contract's headers in CrestContracts/include that the binding
 # compiles against. chromium_engine.py keys the published engine on them.
@@ -31,15 +31,40 @@ ENGINE_CONTRACT = ("crest_core.h", "crest_app.h", "crest_engine.h", "crest_engin
 CONTENT_FILTER_HEADER = "CrestCore/native/ContentFilter/include/crest_content_filter.h"
 
 
+def host_inputs(repo: Path, host: str = chromium_host.MAC) -> dict:
+    """The reviewed hashes of every file `host`'s patches change: as the
+    pinned source holds it, and as the last of its layers leaves it.
+
+    Each layer records a file as the layers before it left it, so a layer
+    whose starting point is not where the one before ends means one of them
+    was reviewed against other bytes.
+    """
+    merged = {}
+    for root in layer_roots(host, repo):
+        recorded = root / "host-inputs.json"
+        layer = json.loads(recorded.read_text(encoding="utf-8"))
+        changed = {path for path, _ in patch_sections(layer_patch(root))}
+        if set(layer) != changed:
+            raise ValueError(f"{recorded.relative_to(repo)} does not cover exactly the files its layer's patches change")
+        for name, states in layer.items():
+            if name not in merged:
+                merged[name] = dict(states)
+            elif merged[name]["after"] != states["before"]:
+                raise ValueError(f"{root.name} starts {name} from other bytes than the layers before it leave")
+            else:
+                merged[name] = {"before": merged[name]["before"], "after": states["after"]}
+    return merged
+
+
 def record_layers(parser, repo: Path, source: Path, host_name: str):
     """Writes the reviewed hashes of each of `host_name`'s layers from a
     tree no host is installed in: each file as the shared patches and the
     layers before leave it, and as the layer leaves it. The shared
     patches' own hashes, which the Mac's fork maintenance refreshes, must
     already describe the tree."""
-    roots = chromium_engine.layer_roots(host_name, repo)
+    roots = layer_roots(host_name, repo)
     shared = json.loads((roots[0] / "host-inputs.json").read_text(encoding="utf-8"))
-    layers = [(root, chromium_engine.patch_sections(chromium_engine.layer_patch(root))) for root in roots]
+    layers = [(root, patch_sections(layer_patch(root))) for root in roots]
     names = {name for _, sections in layers for name, _ in sections}
     with tempfile.TemporaryDirectory(prefix="crest-layers-") as temporary:
         scratch = Path(temporary)
@@ -88,7 +113,7 @@ def main():
         record_layers(parser, repo, source, host_name)
         return
     try:
-        inputs = chromium_engine.host_inputs(repo, host_name)
+        inputs = host_inputs(repo, host_name)
     except ValueError as error:
         parser.error(str(error))
     states = {}
@@ -101,11 +126,7 @@ def main():
         if state is None:
             parser.error(f"Changed Chromium input; review against the pinned host patches: {name}")
         states[name] = state
-    # Each input was matched against its reviewed before/after hash. A new host
-    # revision may introduce another input after earlier files were installed.
-    sections = chromium_engine.patch_sections(chromium_engine.host_patch(repo, host_name))
-    if {name for name, _ in sections} != set(inputs):
-        parser.error("The host's input hashes do not cover exactly the files its patches change")
+    sections = patch_sections(host_patch(repo, host_name))
     pending = [(name, section) for name, section in sections if states[name] == "before"]
     # A file several patches change takes them in order, which `patch
     # --dry-run` cannot check, so the result is made in a scratch copy first.
@@ -142,7 +163,7 @@ def main():
     # an object built after the source was edited, from the previous install,
     # must still be older than the file that replaces its input, or Ninja
     # links it again.
-    for overlay in (root / "Overlay" for root in chromium_engine.layer_roots(host_name, repo)):
+    for overlay in (root / "Overlay" for root in layer_roots(host_name, repo)):
         for path in overlay.rglob("*"):
             if path.is_file():
                 destination = source / path.relative_to(overlay)

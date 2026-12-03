@@ -48,7 +48,7 @@ NOTED_FOLDERS = (
     ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",
     ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected_prebuilts.py",
     ".config/mise/lib/chromium_engine.py", ".config/mise/lib/chromium_fork.py", ".config/mise/lib/content_filter.py",
-    ".config/mise/lib/chromium_workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
+    ".config/mise/lib/chromium_workspace.py", ".config/mise/lib/mac_core.py",
     ".config/mise/lib/xcode-task.sh", ".config/mise/lib/input_key.py", ".config/mise/lib/content_filter_recipe.py",
     ".config/mise/tasks/engine/prepare.py", ".config/mise/tasks/engine/apply.py",
     ".config/mise/tasks/engine/configure.py", ".config/mise/tasks/engine/build.py", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
@@ -122,7 +122,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
         changed_entries.update(
             (entry.identifier, None)
             for entry in file.entries
-            if entry.identifier not in later or later[entry.identifier].content != entry.content
+            if later.get(entry.identifier) != entry
         )
         # Release order is as written, and the channels' cursors depend on it.
         existing = {entry.identifier for entry in file.entries}
@@ -144,7 +144,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
             f"version files are history; a Stable write-up goes in {CATALOG_DIRECTORY}/{WRITE_UP_DIRECTORY}/<slug>.json "
             f"and takes the version of the commit that merges it: {', '.join(new_version_files)}"
         )
-    new_write_ups = [path for path in new_files if after_files[path].is_stable_write_up]
+    new_write_ups = [path for path in new_files if path.startswith(f"{WRITE_UP_DIRECTORY}/")]
     if len(new_write_ups) > 1:
         raise CatalogValidationError(
             f"a pull request publishes one Stable release, so it adds one write-up: {', '.join(new_write_ups)}"

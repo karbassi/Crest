@@ -12,9 +12,6 @@ It runs under the Python 3.9 that Xcode's build phases find.
 import hashlib
 from pathlib import Path
 
-# A file at the root of every checkout.
-ROOT_MARKER = "CrestEngines/Chromium/source.lock.json"
-
 
 def repository_root(start) -> Path:
     """The checkout holding `start`: the nearest folder above it with the
@@ -24,12 +21,8 @@ def repository_root(start) -> Path:
     scripts are extracted alone to read its key, it answers `start`'s own
     folder, and the caller passes the root it means."""
     here = Path(start).resolve().parent
-    return next((folder for folder in (here, *here.parents) if (folder / ROOT_MARKER).is_file()), here)
-
-
-def location(name: str, moved: dict) -> str:
-    """Where the input named `name` lives now, relative to the checkout."""
-    return moved.get(name, name)
+    return next((folder for folder in (here, *here.parents)
+                 if (folder / "CrestEngines/Chromium/source.lock.json").is_file()), here)
 
 
 def input_key(repo: Path, names, moved: dict, kind: str) -> str:
@@ -41,12 +34,10 @@ def input_key(repo: Path, names, moved: dict, kind: str) -> str:
     """
     digest = hashlib.sha256()
     for name in names:
-        path = repo / location(name, moved)
-        if path.is_dir():
-            files = sorted((p for p in path.rglob("*") if p.is_file()), key=lambda p: p.relative_to(path).parts)
-        else:
-            files = [path]
-        if not files or not all(p.is_file() for p in files):
+        path = repo / moved.get(name, name)
+        files = sorted((p for p in path.rglob("*") if p.is_file()),
+                       key=lambda p: p.relative_to(path).parts) if path.is_dir() else [path]
+        if not files or not files[0].is_file():
             raise SystemExit(f"Missing {kind} input: {name}")
         for file in files:
             hashed = name if file == path else f"{name}/{file.relative_to(path).as_posix()}"

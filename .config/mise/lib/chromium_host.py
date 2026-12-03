@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """The machine Crest's Chromium is prepared and built on.
 
 A host is the operating system and CPU the engine's toolchains run on, which
@@ -16,12 +15,11 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 
-from input_key import repository_root  # noqa: E402
+from input_key import repository_root
 
 REPO = repository_root(__file__)
-ENGINE = REPO / "CrestEngines/Chromium"
-HOSTS = ENGINE / "Hosts"
 LAYERS = "CrestEngines/Chromium/Layers"
 MAC = "mac-arm64"
 WINDOWS = "win-x64"
@@ -41,11 +39,7 @@ def detected() -> str:
     raise SystemExit(f"Crest's Chromium has no host profile for {system} {machine}")
 
 
-def is_windows(host: str) -> bool:
-    return host.startswith("win-")
-
-
-def profile(host: str, lock: dict) -> dict:
+def profile(host: str, lock: dict, repo: Path = REPO) -> dict:
     """What preparing and building on `host` needs, in one shape for every host."""
     if host == MAC:
         return {
@@ -56,9 +50,9 @@ def profile(host: str, lock: dict) -> dict:
             "developmentBuildArguments": lock["developmentBuildArguments"],
             "performanceBuildArguments": lock["performanceBuildArguments"],
         }
-    path = HOSTS / f"{host}.json"
+    path = repo / "CrestEngines/Chromium/Hosts" / f"{host}.json"
     if not path.is_file():
-        raise SystemExit(f"No host profile at {path.relative_to(REPO)}")
+        raise SystemExit(f"No host profile at {path.relative_to(repo)}")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -73,12 +67,7 @@ def host_layers(host: str = MAC, repo: Path = REPO) -> list:
     sources are a layer Windows and Linux share; Windows' branding is
     Windows' own. The Mac adds none.
     """
-    if host == MAC:
-        return []
-    path = repo / "CrestEngines/Chromium/Hosts" / f"{host}.json"
-    if not path.is_file():
-        raise SystemExit(f"No host profile at {path.relative_to(repo)}")
-    return list(json.loads(path.read_text(encoding="utf-8")).get("layers", []))
+    return [] if host == MAC else list(profile(host, None, repo).get("layers", []))
 
 
 def layer_roots(host: str = MAC, repo: Path = REPO) -> list:
@@ -86,12 +75,9 @@ def layer_roots(host: str = MAC, repo: Path = REPO) -> list:
     return [repo / "CrestEngines/Chromium", *(repo / LAYERS / name for name in host_layers(host, repo))]
 
 
-SECTION = re.compile(r"^--- a/(\S+)\n\+\+\+ b/(\S+)\n", re.MULTILINE)
-
-
 def patch_sections(text: str) -> list:
     """Each file a unified diff changes, as (path, that file's diff), in order."""
-    starts = list(SECTION.finditer(text))
+    starts = list(re.finditer(r"^--- a/(\S+)\n\+\+\+ b/(\S+)\n", text, re.MULTILINE))
     sections = []
     for index, start in enumerate(starts):
         if start[1] != start[2]:
@@ -126,34 +112,9 @@ def host_patch(repo: Path, host: str = MAC) -> str:
     return "".join(layer_patch(root) for root in layer_roots(host, repo))
 
 
-def host_inputs(repo: Path, host: str = MAC) -> dict:
-    """The reviewed hashes of every file `host`'s patches change: as the
-    pinned source holds it, and as the last of its layers leaves it.
-
-    Each layer records a file as the layers before it left it, so a layer
-    whose starting point is not where the one before ends means one of them
-    was reviewed against other bytes.
-    """
-    merged = {}
-    for root in layer_roots(host, repo):
-        recorded = root / "host-inputs.json"
-        layer = json.loads(recorded.read_text(encoding="utf-8"))
-        changed = {path for path, _ in patch_sections(layer_patch(root))}
-        if set(layer) != changed:
-            raise ValueError(f"{recorded.relative_to(repo)} does not cover exactly the files its layer's patches change")
-        for name, states in layer.items():
-            if name not in merged:
-                merged[name] = dict(states)
-            elif merged[name]["after"] != states["before"]:
-                raise ValueError(f"{root.name} starts {name} from other bytes than the layers before it leave")
-            else:
-                merged[name] = {"before": merged[name]["before"], "after": states["after"]}
-    return merged
-
-
 def executable(name: str, host: str) -> str:
     """A program's file name on `host`."""
-    return f"{name}.exe" if is_windows(host) else name
+    return f"{name}.exe" if host == WINDOWS else name
 
 
 def gn(source: Path, host: str) -> Path:
@@ -195,7 +156,7 @@ def build_environment(host: str, source: Path) -> dict:
     and its build steps that run `python3` by name, which depot_tools would
     provide, find the build's own Python that DEPS pins."""
     environment = dict(os.environ)
-    if is_windows(host):
+    if host == WINDOWS:
         studio = visual_studio()
         environment["DEPOT_TOOLS_WIN_TOOLCHAIN"] = "0"
         environment["vs2026_install"] = str(studio)
@@ -209,5 +170,4 @@ def gn_arguments(host: str) -> list:
     """What every `gn gen` adds for `host`. Chromium's `.gn` runs scripts with
     `python3`, which depot_tools provides on Windows; a tarball build has no
     depot_tools, so GN takes the Python running these scripts."""
-    import sys
-    return [f"--script-executable={sys.executable}"] if is_windows(host) else []
+    return [f"--script-executable={sys.executable}"] if host == WINDOWS else []

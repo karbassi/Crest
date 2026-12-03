@@ -23,13 +23,11 @@ import time
 import urllib.parse
 import urllib.request
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import affected_prebuilts
 import chromium_engine
-from repository import REPOSITORY
+from chromium_engine import ENGINE, REPO
 
-REPO = Path(__file__).resolve().parents[3]
-ENGINE = Path("CrestEngines/Chromium")
+REPOSITORY = "crest-browser/Crest"
 # The directory the workspace's Actions runner works in.
 RUNNER_WORK = "runner-work"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+")
@@ -176,12 +174,6 @@ def upstream_releases(policy):
         return [release["version"] for release in json.load(response)]
 
 
-def preparation_key(repo, lock):
-    inputs = {field: lock[field] for field in PREPARATION_FIELDS}
-    inputs["prepareScript"] = sha256(repo / chromium_engine.STEPS["prepare"])
-    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
-
-
 def validate_workspace(root, repo):
     root, repo = root.expanduser().resolve(), repo.resolve()
     # The Actions runner the workspace hosts checks Crest out under its own
@@ -226,10 +218,7 @@ def exclusive_workspace(root):
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise ValueError(f"Another Chromium operation owns {root}") from None
-        try:
-            yield
-        finally:
-            fcntl.flock(stream, fcntl.LOCK_UN)
+        yield
 
 
 def prune_downloads(root, lock):
@@ -311,7 +300,9 @@ class Workspace:
         self.root = validate_workspace(root, repo)
         self.repo = repo
         self.lock = read_json(repo / ENGINE / "source.lock.json")
-        self.key = preparation_key(repo, self.lock)
+        inputs = {field: self.lock[field] for field in PREPARATION_FIELDS}
+        inputs["prepareScript"] = sha256(repo / chromium_engine.STEPS["prepare"])
+        self.key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
         self.directory = self.root / "sources" / self.key[:20]
         self.source = self.directory / "src"
         self.downloads = self.root / "downloads"
@@ -344,27 +335,24 @@ class Workspace:
         installed = self.directory / "host.json"
         patch = chromium_engine.host_patch(self.repo)
         inputs = read_json(self.repo / ENGINE / "host-inputs.json")
+        overlay = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix(): sha256(p)
+                   for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
         if installed.exists():
             previous = read_json(installed)
             if previous["patch"] != patch:
                 remember_host_times(self.directory, self.source, previous["inputs"])
                 restore_host_base(self.source, previous, inputs)
-            current_files = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix()
-                             for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
             for name, checksum in previous.get("overlay", {}).items():
-                if name not in current_files:
+                if name not in overlay:
                     destination = self.source / name
-                    if sha256(destination) != checksum:
+                    if destination.exists() and sha256(destination) != checksum:
                         raise ValueError(f"Locally modified removed overlay: {name}")
-                    destination.unlink()
+                    destination.unlink(missing_ok=True)
         self.script("apply", "--source", self.source, "--apply")
         restore_host_times(self.directory, self.source)
-        overlay = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix(): sha256(p)
-                   for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
         write_json(installed, {"patch": patch, "inputs": inputs, "overlay": overlay})
 
-    def build(self, sdk, ninja, jobs, reserve, timings=None):
-        timings = {} if timings is None else timings
+    def build(self, sdk, ninja, jobs, reserve, timings):
         with timed(timings, "prepare"):
             self.prepare()
         with timed(timings, "host"):
@@ -395,7 +383,6 @@ class Workspace:
             require_crest_launch(browser)
         with timed(timings, "smoke"):
             smoke_engine(browser, self.root, self.lock, previous_engine(self.root, self.repo))
-        return timings
 
 
 def universal_engine(source, lock):
@@ -417,10 +404,14 @@ def require_universal(browser, lock):
     lock's architectures."""
     machines = {MACHINES[cpu] for cpu in lock["architectures"]}
     for path in sorted(browser.rglob("*")):
-        if path.is_file() and not path.is_symlink() and is_mach_o(path):
-            held = set(subprocess.run(["lipo", "-archs", str(path)], capture_output=True, text=True).stdout.split())
-            if missing := machines - held:
-                raise ValueError(f"{path.relative_to(browser)} lacks {', '.join(sorted(missing))}")
+        if not path.is_file() or path.is_symlink():
+            continue
+        with path.open("rb") as stream:
+            if stream.read(4) not in MACH_O_MAGIC:
+                continue
+        held = set(subprocess.run(["lipo", "-archs", str(path)], capture_output=True, text=True).stdout.split())
+        if missing := machines - held:
+            raise ValueError(f"{path.relative_to(browser)} lacks {', '.join(sorted(missing))}")
 
 
 def require_crest_launch(browser):
@@ -450,12 +441,6 @@ def require_crest_launch(browser):
             if LAUNCH_SENTINEL not in image.read_bytes():
                 raise ValueError(f"The browser executable lacks Crest's entry point ({machine}); check the "
                                  "source the chrome_app target builds")
-
-
-def is_mach_o(path):
-    """Whether `path` is a Mach-O file, thin or universal."""
-    with path.open("rb") as stream:
-        return stream.read(4) in MACH_O_MAGIC
 
 
 def smoke_engine(browser, workspace, lock, previous=None):
@@ -557,18 +542,14 @@ def check_launches_without_profile_folder(product, experiment, scratch, machine=
         if reported != expected:
             raise ValueError(f"A product launch without a profile folder opened {reported} instead of {expected} "
                              f"(exit {launch.returncode}): {launch.stderr[-2000:]}")
-        require_no_default_profiles(home)
+        if strays := sorted(path.name for path in (home / DEFAULT_PROFILES).glob("Crest-*")):
+            raise ValueError("A launch made engine profiles in Chromium's default folder: " + ", ".join(strays))
         home = root / "experiment"
         launch = launch_without_profile_folder(experiment, home, machine)
         if (launch.returncode != EXPERIMENT_REFUSED or (home / DEFAULT_PROFILES).exists()
                 or (home / PRODUCT_PROFILES).exists()):
             raise ValueError(f"An experiment started without a profile folder (exit {launch.returncode}): "
                              f"{launch.stderr[-2000:]}")
-
-
-def require_no_default_profiles(home):
-    if strays := sorted(path.name for path in (home / DEFAULT_PROFILES).glob("Crest-*")):
-        raise ValueError("A launch made engine profiles in Chromium's default folder: " + ", ".join(strays))
 
 
 def stop_process_group(process):
@@ -669,15 +650,6 @@ def open_in_product_profile(executable, home, url, machine=None):
     return title[1] if title else None
 
 
-def require_settings_kept(profile, engine):
-    """Chromium records when it resets tracked settings, the extensions Crest
-    installs among them, because it could not trust what was stored."""
-    for name in ("Secure Preferences", "Preferences"):
-        path = profile / name
-        if path.is_file() and read_json(path).get("prefs", {}).get("preference_reset_time"):
-            raise ValueError(f"{engine} reset the tracked settings of a profile it opened, extensions among them")
-
-
 def check_profile_upgrade(executable, previous, scratch, machines=(None,)):
     """Require `executable` to open, unchanged, a profile the engine
     `previous` made in Crest's folder.
@@ -700,7 +672,13 @@ def check_profile_upgrade(executable, previous, scratch, machines=(None,)):
                 if (title := open_in_product_profile(executable, home, site.url(""), machine)) != "Signed in":
                     raise ValueError(f"On its {launch} as {machine or 'native'}, the engine found the previous "
                                      f"engine's profile {title or 'unreadable'}: its cookies are lost")
-                require_settings_kept(home / PRODUCT_PROFILES / UPGRADE_PROFILE, "The engine")
+                # Chromium records when it resets tracked settings, the extensions
+                # Crest installs among them, because it could not trust what was stored.
+                for name in ("Secure Preferences", "Preferences"):
+                    path = home / PRODUCT_PROFILES / UPGRADE_PROFILE / name
+                    if path.is_file() and read_json(path).get("prefs", {}).get("preference_reset_time"):
+                        raise ValueError("The engine reset the tracked settings of a profile it opened, "
+                                         "extensions among them")
 
 
 def stable_engine_key(repo, repository):
@@ -898,13 +876,11 @@ def release_notes(version, feed=None):
     of their own; the summary then names the release it describes. Notes are
     advisory, so a failure to read them is reported rather than raised.
     """
+    feed = release_feed() if feed is None else feed
     try:
-        if feed is None:
-            with urllib.request.urlopen(RELEASE_NOTES, timeout=60) as response:
-                feed = json.load(response)
         entries = feed["feed"]["entry"]
-    except (OSError, ValueError, KeyError) as error:
-        return {"error": f"Release notes unavailable: {error}"}
+    except (TypeError, KeyError):
+        return {"error": "Release notes unavailable"}
     wanted = release_version(version)
     best = None
     for entry in entries:

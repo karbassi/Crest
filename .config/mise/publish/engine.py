@@ -9,7 +9,7 @@ Publishing is idempotent: an engine already released under its key is left
 as it is, and publishing removes the engine's draft candidate.
 
 `--candidate` uploads the same verified engine to a draft release named by
-`chromium_engine.candidate_tag` instead, where a scheduled update leaves it for
+`candidate_tag` instead, where a scheduled update leaves it for
 review. Release packaging never reads that release.
 
 `--promote` publishes that candidate once its update is merged: when the
@@ -39,7 +39,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import chromium_engine  # noqa: E402
 import chromium_host  # noqa: E402
-from repository import REPOSITORY  # noqa: E402
+
+REPOSITORY = "crest-browser/Crest"
+
+
+def candidate_tag(key: str) -> str:
+    """The draft release a built but unpublished engine waits in. Release
+    packaging asks only for `release_tag`, so it never reads one."""
+    return f"chromium-engine-candidate-{key[:16]}"
 
 
 def run(*command, **kwargs):
@@ -115,7 +122,7 @@ def publish(args):
     run(sys.executable, repo / chromium_engine.STEPS["prepare"], "--source", source, "--verify-only")
     key = chromium_engine.engine_key(repo, host)
     tag, asset = chromium_engine.release_tag(key, host), chromium_engine.asset_name(key, host)
-    candidate = chromium_engine.candidate_tag(key) if mac else None
+    candidate = candidate_tag(key) if mac else None
 
     # The tree must hold this branch's reviewed patch output and overlay.
     validation = run(sys.executable, repo / chromium_engine.STEPS["apply"],
@@ -311,7 +318,7 @@ def promote(repository, dry_run=False):
     candidate's update is merged into main."""
     repo = Path(__file__).resolve().parents[3]
     key = chromium_engine.engine_key(repo, chromium_engine.MAC)
-    tag, candidate = chromium_engine.release_tag(key), chromium_engine.candidate_tag(key)
+    tag, candidate = chromium_engine.release_tag(key), candidate_tag(key)
     published = release_details(repository, tag)
     if published and not published["isDraft"]:
         print(f"{tag} is already published.")

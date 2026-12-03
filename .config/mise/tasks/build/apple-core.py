@@ -34,6 +34,11 @@ GENERATED_CONTRACTS = (
 CATALOG = "CrestShared/Resources/Localizable.xcstrings"
 
 
+def architectures_of(library: Path) -> set:
+    """The architectures `library` holds."""
+    return set(subprocess.check_output(["lipo", "-archs", str(library)], text=True).split())
+
+
 def required_dotnet():
     dotnet = mac_core.dotnet_path()
     if not dotnet:
@@ -116,7 +121,7 @@ def main():
     if output != default.resolve():
         if not product.is_file():
             raise RuntimeError(f"Explicit {key} has no core library: {product}")
-        if platform == "macosx" and not set(architectures) <= mac_core.architectures_of(product):
+        if platform == "macosx" and not set(architectures) <= architectures_of(product):
             raise RuntimeError(f"Explicit {key} lacks {' '.join(architectures)}: {product}")
         print(f"Using explicitly supplied core: {product}")
         return

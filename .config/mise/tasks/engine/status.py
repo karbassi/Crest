@@ -14,7 +14,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
 from chromium_engine import published_release, release_ready  # noqa: E402
-from repository import REPOSITORY  # noqa: E402
+
+REPOSITORY = "crest-browser/Crest"
 
 
 def main():

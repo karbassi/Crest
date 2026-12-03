@@ -1,4 +1,5 @@
 """Protect that each host's published engine depends only on what that host compiles."""
+import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -8,6 +9,10 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import chromium_engine  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("engine_apply", Path(__file__).resolve().parents[1] / "tasks/engine/apply.py")
+apply = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(apply)
 
 MAC, WINDOWS = chromium_engine.MAC, "win-x64"
 
@@ -23,7 +28,7 @@ class EngineHostTests(unittest.TestCase):
         for name in chromium_engine.COMMON_INPUTS + chromium_engine.HOST_INPUTS[MAC]:
             if not name.endswith((".json", ".h", ".py")):
                 continue
-            self.write(chromium_engine.location(name, chromium_engine.MOVED_INPUTS), "{}\n" if name.endswith(".json") else "// input\n")
+            self.write(chromium_engine.MOVED_INPUTS.get(name, name), "{}\n" if name.endswith(".json") else "// input\n")
         engine = chromium_engine.ENGINE
         self.write(f"{engine}/Patches/series", "shared.patch\n")
         self.write(f"{engine}/Patches/shared.patch", section("chrome/BUILD.gn", "a", "b"))
@@ -87,10 +92,10 @@ class EngineHostTests(unittest.TestCase):
     def test_the_mac_applies_only_the_shared_patches(self):
         self.assertEqual([name for name, _ in chromium_engine.patch_sections(chromium_engine.host_patch(self.repo))],
                          ["chrome/BUILD.gn"])
-        self.assertEqual(chromium_engine.host_inputs(self.repo), {"chrome/BUILD.gn": {"before": "a0", "after": "b0"}})
+        self.assertEqual(apply.host_inputs(self.repo), {"chrome/BUILD.gn": {"before": "a0", "after": "b0"}})
 
     def test_a_host_chains_its_layers_from_the_pinned_source(self):
-        self.assertEqual(chromium_engine.host_inputs(self.repo, WINDOWS), {
+        self.assertEqual(apply.host_inputs(self.repo, WINDOWS), {
             "chrome/BUILD.gn": {"before": "a0", "after": "c0"},
             "chrome/app/chrome_exe.rc": {"before": "x0", "after": "y0"},
         })
@@ -101,7 +106,7 @@ class EngineHostTests(unittest.TestCase):
             "chrome/app/chrome_exe.rc": {"before": "x0", "after": "y0"},
         }))
         with self.assertRaisesRegex(ValueError, "other bytes"):
-            chromium_engine.host_inputs(self.repo, WINDOWS)
+            apply.host_inputs(self.repo, WINDOWS)
 
 
 if __name__ == "__main__":

@@ -17,8 +17,7 @@ from typing import Any, Optional
 
 # This file is .config/mise/tasks/roadmap.py.
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPOSITORY_ROOT / ".config/mise/lib"))
-from repository import REPOSITORY  # noqa: E402
+REPOSITORY = "crest-browser/Crest"
 
 DEFAULT_ROADMAP = REPOSITORY_ROOT / "Documentation" / "ROADMAP.md"
 START_MARKER = "<!-- crest-roadmap-sync:start -->"

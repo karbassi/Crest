@@ -45,7 +45,8 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import content_filter  # noqa: E402
-from repository import REPOSITORY  # noqa: E402
+
+REPOSITORY = "crest-browser/Crest"
 
 DOWNLOADS = "https://github.com/{repository}/releases/download/{tag}/{asset}"
 DOWNLOAD_ATTEMPTS = 5
@@ -226,7 +227,7 @@ def main():
     if not from_source and content_filter.read_lock()["key"] != content_filter.artifact_key():
         if content_filter.cargo() is None:
             raise SystemExit(f"The content filter's sources differ from {content_filter.LOCK} and no Rust "
-                             "toolchain is installed: install rustup, or run `content_filter.py lock` if the "
+                             "toolchain is installed: install rustup, or run `mise run filter lock` if the "
                              "lock is stale")
         print("The content filter's sources differ from the lock; compiling them", file=sys.stderr)
         from_source = True

@@ -30,7 +30,8 @@ from chromium_fork import (ADVANCING, COMPILED, ENGINE, PREPARE_FREE_GIB, REPO, 
                            select_update, sha256, stable_milestone, timed, upstream_releases, write_json)
 import chromium_engine
 import chromium_host
-from repository import REPOSITORY
+
+REPOSITORY = "crest-browser/Crest"
 
 ARCHIVE = "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-{version}-lite.tar.xz"
 CIPD = "https://chrome-infra-packages.appspot.com/prpc/cipd.Repository/ResolveVersion"

@@ -42,7 +42,6 @@ from typing import Optional
 
 
 VERSION_FILE_PATH = "Config/Version.xcconfig"
-MAIN_REFS = ("refs/remotes/origin/main", "refs/heads/main")
 VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 MARKETING_VERSION = re.compile(r"^\s*MARKETING_VERSION\s*=\s*(\S+)\s*$", re.MULTILINE)
 
@@ -154,53 +153,59 @@ class Placement:
 # MARK: - Git
 
 
-def git(repository_root: pathlib.Path, *arguments: str) -> str:
-    result = subprocess.run(
+def run_git(repository_root: pathlib.Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         ["git", "-C", str(repository_root), *arguments],
         check=False,
         capture_output=True,
         text=True,
     )
+
+
+def git(repository_root: pathlib.Path, *arguments: str) -> str:
+    result = run_git(repository_root, *arguments)
     if result.returncode != 0:
         raise VersionError(f"git {' '.join(arguments)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
 def has_ref(repository_root: pathlib.Path, ref: str) -> bool:
-    result = subprocess.run(
-        ["git", "-C", str(repository_root), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
-        check=False,
-        capture_output=True,
-    )
-    return result.returncode == 0
+    return run_git(repository_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode == 0
 
 
-def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Optional[Version]]:
-    """MARKETING_VERSION in each commit, read in one batch; None where the file is absent or invalid."""
-    if not commits:
+def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[Optional[str]]:
+    """The contents of each git object, read in one batch; None for one that is missing."""
+    if not objects:
         return []
     output = subprocess.run(
         ["git", "-C", str(repository_root), "cat-file", "--batch"],
         check=True,
         capture_output=True,
-        input="".join(f"{commit}:{VERSION_FILE_PATH}\n" for commit in commits).encode(),
+        input="".join(f"{name}\n" for name in objects).encode(),
     ).stdout
-    values: list[Optional[Version]] = []
+    contents: list[Optional[str]] = []
     offset = 0
-    for _ in commits:
+    for _ in objects:
         header_end = output.index(b"\n", offset)
         header = output[offset:header_end].split()
+        offset = header_end + 1
         if header[-1] == b"missing":
-            values.append(None)
-            offset = header_end + 1
+            contents.append(None)
             continue
         size = int(header[2])
-        start = header_end + 1
+        contents.append(output[offset : offset + size].decode())
+        offset += size + 1
+    return contents
+
+
+def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Optional[Version]]:
+    """MARKETING_VERSION in each commit, read in one batch; None where the file is absent or invalid."""
+    values: list[Optional[Version]] = []
+    for contents in read_blobs(repository_root, [f"{commit}:{VERSION_FILE_PATH}" for commit in commits]):
         try:
-            values.append(Version.from_version_file(output[start : start + size].decode(), VERSION_FILE_PATH))
+            values.append(None if contents is None else Version.from_version_file(contents, VERSION_FILE_PATH))
         except VersionError:
             values.append(None)
-        offset = start + size + 1
     return values
 
 
@@ -209,7 +214,7 @@ def main_ref(repository_root: pathlib.Path, requested: Optional[str]) -> Optiona
         if not has_ref(repository_root, requested):
             raise VersionError(f"main ref {requested} does not exist")
         return requested
-    return next((ref for ref in MAIN_REFS if has_ref(repository_root, ref)), None)
+    return next((ref for ref in ("refs/remotes/origin/main", "refs/heads/main") if has_ref(repository_root, ref)), None)
 
 
 # MARK: - Placement
@@ -224,7 +229,7 @@ def place(repository_root: pathlib.Path, ref: str = "HEAD", main: Optional[str] 
         return Placement(history, history.by_sha[sha], True)
 
     base = git(repository_root, "merge-base", tip, sha)
-    if base and base not in history.by_sha:
+    if base not in history.by_sha:
         # The base came in through a merge; take the main commit that merged it.
         merged_by = git(repository_root, "rev-list", "--first-parent", "--ancestry-path", "--reverse", f"{base}..{tip}")
         base = merged_by.split("\n", 1)[0]

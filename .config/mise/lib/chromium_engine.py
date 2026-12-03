@@ -16,8 +16,8 @@ import subprocess
 
 # The build steps combine patches this way, so the code lives in chromium_host.py, which the key hashes.
 from chromium_host import (  # noqa: F401
-    LAYERS, MAC, host_inputs, host_layers, host_patch, layer_patch, layer_roots, patch_sections)
-from input_key import input_key, location, repository_root
+    LAYERS, MAC, REPO, WINDOWS, host_layers, host_patch, layer_roots, patch_sections)
+from input_key import input_key
 
 # Every helper app an engine may contain, by what follows "Chromium Helper" in
 # its name, and whether V8 in it maps executable memory and so needs the JIT
@@ -38,7 +38,6 @@ ENGINE_HELPER_KINDS = {
 }
 
 ENGINE = "CrestEngines/Chromium"
-REPO = repository_root(__file__)
 # The steps that prepare, install the host into, configure and build an
 # engine's source, each a task whose file is an engine input.
 STEPS = {step: f".config/mise/tasks/engine/{step}.py" for step in ("prepare", "apply", "configure", "build")}
@@ -63,7 +62,7 @@ COMMON_INPUTS = (
 )
 HOST_INPUTS = {
     MAC: ("CrestEngines/Chromium/Apple/CrestChromiumHost.h",),
-    "win-x64": ("CrestEngines/Chromium/Hosts/win-x64.json",),
+    WINDOWS: ("CrestEngines/Chromium/Hosts/win-x64.json",),
 }
 # Where an input lives now when it has moved since it became an input, by its
 # name. The key hashes each input under its name, so a move adds an entry here
@@ -72,18 +71,15 @@ MOVED_INPUTS = {}
 
 
 def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
-    """Everything compiled into `host`'s engine. The Mac keeps the order it
-    had before hosts, its host header among the common inputs."""
+    """Everything compiled into `host`'s engine."""
     if host not in HOST_INPUTS:
         raise SystemExit(f"No engine inputs for host {host}")
-    if host == MAC:
-        return (*COMMON_INPUTS[:4], *HOST_INPUTS[MAC], *COMMON_INPUTS[4:])
     return (*COMMON_INPUTS, *HOST_INPUTS[host], *(f"{LAYERS}/{name}" for name in host_layers(host, repo)))
 
 
 def input_paths(host: str = MAC, repo: Path = REPO) -> tuple:
     """Where each of `host`'s inputs lives now, relative to the checkout."""
-    return tuple(location(name, MOVED_INPUTS) for name in inputs(host, repo))
+    return tuple(MOVED_INPUTS.get(name, name) for name in inputs(host, repo))
 
 
 # Where the Mac engine's inputs live, which callers that predate hosts read:
@@ -109,12 +105,6 @@ def reversed_patch(text: str) -> str:
 def release_tag(key: str, host: str = MAC) -> str:
     """The Mac engine keeps the tag it had before hosts."""
     return f"chromium-engine-{key[:16]}" if host == MAC else f"chromium-engine-{host}-{key[:16]}"
-
-
-def candidate_tag(key: str) -> str:
-    """The draft release a built but unpublished engine waits in. Release
-    packaging asks only for `release_tag`, so it never reads one."""
-    return f"chromium-engine-candidate-{key[:16]}"
 
 
 def asset_name(key: str, host: str = MAC) -> str:

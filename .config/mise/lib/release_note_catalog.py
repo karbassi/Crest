@@ -36,22 +36,22 @@ Windows and Linux included; a change only the Apple apps receive lists `mac`,
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import json
 import pathlib
 import re
-import subprocess
 import sys
 from typing import Iterable, Mapping, Optional
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from crest_version import (  # noqa: E402,F401
-    VERSION_FILE_PATH,
+from crest_version import (  # noqa: E402
     MainCommit,
     Version,
     VersionError,
     place,
+    read_blobs,
 )
+from crest_version import run_git as git  # noqa: E402
 
 
 CATALOG_DIRECTORY = "Documentation/ReleaseNotes"
@@ -65,7 +65,6 @@ GIT_VERSIONED_DIRECTORIES = (FRAGMENT_DIRECTORY, WRITE_UP_DIRECTORY)
 # commit against a parent that still has it.
 LEGACY_CATALOG_PATH = "Documentation/ReleaseNotes.json"
 SUPPORTED_CATEGORIES = ("new", "improved", "fixed", "internal")
-PUBLIC_CATEGORIES = ("new", "improved", "fixed")
 PLATFORMS = ("mac", "ios", "windows", "linux")
 RELEASE_SECTIONS = ("added", "changed", "fixed", "security", "removed", "upgrading")
 ENTRY_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -84,29 +83,19 @@ class ReleaseNoteEntry:
     category: str
     message: str
     platforms: tuple[str, ...]
-    # Set when the catalog is assembled; a fragment's comes from git.
-    version: Optional[Version] = None
 
     @property
     def is_public(self) -> bool:
-        return self.category in PUBLIC_CATEGORIES
+        return self.category in ("new", "improved", "fixed")
 
     def reaches(self, platform: str) -> bool:
         return not self.platforms or platform in self.platforms
-
-    @property
-    def content(self) -> tuple[str, str, tuple[str, ...]]:
-        """What may never change once the entry is on main."""
-        return (self.category, self.message, self.platforms)
 
 
 @dataclass(frozen=True)
 class WriteUpItem:
     text: str
     platforms: tuple[str, ...]
-
-    def reaches(self, platform: str) -> bool:
-        return not self.platforms or platform in self.platforms
 
 
 @dataclass(frozen=True)
@@ -120,7 +109,7 @@ class ReleaseWriteUp:
         """Each section's items that reach `platform`, in section order, without empty ones."""
         visible = []
         for section, items in self.sections:
-            texts = [item.text for item in items if item.reaches(platform)]
+            texts = [item.text for item in items if not item.platforms or platform in item.platforms]
             if texts:
                 visible.append((section, texts))
         return visible
@@ -142,10 +131,6 @@ class NotesFile:
         """Whether the file takes the version of the commit that adds it."""
         return self.named_version is None
 
-    @property
-    def is_stable_write_up(self) -> bool:
-        return self.path.startswith(f"{WRITE_UP_DIRECTORY}/")
-
 
 @dataclass(frozen=True)
 class VersionNotes:
@@ -154,7 +139,7 @@ class VersionNotes:
     write_up: Optional[ReleaseWriteUp]
     # The day the commit that gave this version its fragments reached main;
     # None for a version file's version.
-    landed: Optional[str] = None
+    landed: Optional[str]
 
     def public_entries(self, platform: str) -> list[ReleaseNoteEntry]:
         return [entry for entry in self.entries if entry.is_public and entry.reaches(platform)]
@@ -172,10 +157,6 @@ class ReleaseNoteCatalog:
             for notes in self.versions
             for entry in notes.entries
         }
-
-    @property
-    def newest(self) -> Optional[VersionNotes]:
-        return self.versions[-1] if self.versions else None
 
     def notes(self, version: Version) -> Optional[VersionNotes]:
         return next((notes for notes in self.versions if notes.version == version), None)
@@ -220,12 +201,8 @@ def platform_list(value: object, source: str) -> tuple[str, ...]:
 
 
 def parse_entry(raw: object, source: str) -> ReleaseNoteEntry:
-    if not isinstance(raw, dict) or not {"id", "category", "message"} <= set(raw) or not set(raw) <= {
-        "id",
-        "category",
-        "message",
-        "platforms",
-    }:
+    required = {"id", "category", "message"}
+    if not isinstance(raw, dict) or not required <= raw.keys() <= required | {"platforms"}:
         raise CatalogValidationError(
             f"{source}: an entry has id, category, message and optional platforms"
         )
@@ -384,13 +361,8 @@ def assemble(
             raise CatalogValidationError(
                 f"version {version} has more than one write-up: {', '.join(file.path for file in written)}"
             )
-        write_ups = [file.write_up for file in written]
-        entries = tuple(
-            replace(entry, version=version)
-            for file in version_files
-            for entry in file.entries
-        )
-        versions.append(VersionNotes(version, entries, write_ups[0] if write_ups else None, landed.get(version)))
+        entries = tuple(entry for file in version_files for entry in file.entries)
+        versions.append(VersionNotes(version, entries, written[0].write_up if written else None, landed.get(version)))
     return ReleaseNoteCatalog(tuple(versions))
 
 
@@ -399,37 +371,6 @@ def has_fragments(documents: list[tuple[str, str]]) -> bool:
 
 
 # MARK: - Git
-
-
-def git(repository_root: pathlib.Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repository_root), *arguments],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-
-def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[str]:
-    """The contents of each git object, read in one batch."""
-    if not objects:
-        return []
-    result = subprocess.run(
-        ["git", "-C", str(repository_root), "cat-file", "--batch"],
-        check=True,
-        capture_output=True,
-        input="\n".join(objects).encode() + b"\n",
-    )
-    output = result.stdout
-    contents = []
-    offset = 0
-    for _ in objects:
-        header_end = output.index(b"\n", offset)
-        size = int(output[offset:header_end].split()[2])
-        start = header_end + 1
-        contents.append(output[start : start + size].decode())
-        offset = start + size + 1
-    return contents
 
 
 def documents_in(directory: pathlib.Path) -> list[tuple[str, str]]:

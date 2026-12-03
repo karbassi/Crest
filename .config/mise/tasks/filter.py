@@ -14,7 +14,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 import affected_prebuilts  # noqa: E402
-import repository  # noqa: E402
 import content_filter  # noqa: E402
 from content_filter import (  # noqa: E402
     CRATE, FAMILY_HOSTS, LOCK, REPOSITORY, artifact_key, asset_name, cargo, cargo_environment, checksum_name,
@@ -87,6 +86,20 @@ def notices(repo: Path = REPOSITORY) -> str:
     return heading + "\n\n" + ("\n\n" + "=" * 78 + "\n\n").join(sections) + "\n"
 
 
+def affected(base: str):
+    commit = affected_prebuilts.merge_base(base)
+    before = affected_prebuilts.commit_keys(commit, affected_prebuilts.FILTER_INPUTS, affected_prebuilts.FILTER_KEY)
+    key = artifact_key()
+    print(f"Content filter key, {base} (merge base {commit[:12]}) and this checkout:")
+    if before == key:
+        print(f"  {key[:16]}  unchanged, published with the base")
+        return
+    print(f"  {key[:16]}  changed from {before[:16] if before else 'no content filter'}: needs {release_tag(key)}")
+    for family in sorted(FAMILY_HOSTS):
+        print(f"  {family:<8} {asset_name(key, family)}, built on {FAMILY_HOSTS[family]}")
+    print("The Content filter workflow builds and publishes it in the merge queue (CrestCore/native/ContentFilter/README.md).")
+
+
 def published(repository: str, key: str) -> bool:
     """Whether every family's archive and manifest is released under `key`."""
     result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release_tag(key)}"],
@@ -118,14 +131,14 @@ def main():
     affected_command.add_argument("--base", default="origin/main",
                                   help="The branch the change merges into (default: origin/main)")
     published_command = commands.add_parser("published", help="Say whether the locked key is released")
-    published_command.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", repository.REPOSITORY))
+    published_command.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", "crest-browser/Crest"))
     published_command.add_argument("--require", action="store_true", help="Fail when it is not")
     published_command.add_argument("--state", action="store_true",
                                    help="Print only `published` or `missing`, for a workflow to read")
     args = parser.parse_args()
 
     if args.command == "affected":
-        affected_prebuilts.content(args.base)
+        affected(args.base)
         return
     if args.command == "notices":
         (REPOSITORY / NOTICES).write_text(notices())

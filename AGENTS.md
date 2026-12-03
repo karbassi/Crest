@@ -95,7 +95,7 @@ has the details.
   need no new one.
 - The core links a prebuilt content filter by key:
   `CrestCore/native/ContentFilter/artifact.lock.json` names it. A change to
-  that crate or its build recipe runs `content_filter.py lock` and commits the
+  that crate or its build recipe runs `mise run filter lock` and commits the
   lock; the `Content filter` workflow builds and publishes the new
   `content-filter-<key>` release in the merge queue, as its README describes.
   Say in the pull request that the content filter changed.

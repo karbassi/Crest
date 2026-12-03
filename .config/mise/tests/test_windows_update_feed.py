@@ -42,6 +42,10 @@ class InstallerSignatureTests(unittest.TestCase):
         with self.assertRaises(feed.FeedError):
             feed.SigningKey.from_sparkle(base64.b64encode(bytes(expanded) + bytes(32)).decode())
 
+    def test_rejects_x_zero_with_the_sign_bit_set(self) -> None:
+        # RFC 8032, section 5.1.3: y = p - 1 gives x = 0, so a set sign bit is invalid.
+        self.assertIsNone(feed._decompress(int.to_bytes((feed._P - 1) | (1 << 255), 32, "little")))
+
     def test_a_changed_installer_fails(self) -> None:
         key = feed.SigningKey.from_seed(SEED)
         with tempfile.TemporaryDirectory() as directory:

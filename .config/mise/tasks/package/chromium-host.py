@@ -19,7 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_engine import ENGINE_HELPER_KINDS, ENGINE_HELPER_NAME, unknown_engine_helpers  # noqa: E402
 import chromium_engine  # noqa: E402
 import chromium_fork  # noqa: E402
-from repository import REPOSITORY  # noqa: E402
+
+REPOSITORY = "crest-browser/Crest"
 
 
 # Chromium's browser-process device access (chrome/app/app-entitlements.plist);

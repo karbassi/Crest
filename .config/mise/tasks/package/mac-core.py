@@ -12,7 +12,9 @@ import platform
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from mac_core import DEFAULT_OUTPUT, RUNTIMES, dotnet_path, publish  # noqa: E402
+from mac_core import REPOSITORY, RUNTIMES, dotnet_path, publish  # noqa: E402
+
+DEFAULT_OUTPUT = REPOSITORY / "CrestCore/artifacts/mac-core"
 
 
 def main():

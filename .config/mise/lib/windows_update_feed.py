@@ -25,9 +25,7 @@ import urllib.parse
 import xml.etree.ElementTree as ElementTree
 
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
-DC = "http://purl.org/dc/elements/1.1/"
 ElementTree.register_namespace("sparkle", SPARKLE)
-ElementTree.register_namespace("dc", DC)
 
 CHANNELS = ("stable", "nightly", "development")
 # The key Crest's releases are signed with, which the Mac app names as its
@@ -81,7 +79,7 @@ def _equal(first: tuple, second: tuple) -> bool:
 def _recover_x(y: int, sign: int) -> int | None:
     if y >= _P:
         return None
-    x2 = (y * y - 1) * _inverse(_D * y * y + 1)
+    x2 = (y * y - 1) * _inverse(_D * y * y + 1) % _P
     if x2 == 0:
         return None if sign else 0
     x = pow(x2, (_P + 3) // 8, _P)

@@ -16,13 +16,11 @@ import sys
 import tarfile
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import chromium_engine  # noqa: E402
-import content_filter  # noqa: E402
+import chromium_engine
 
 REPO = chromium_engine.REPO
 # An earlier base keeps the engine scripts where they were then.
-SCRIPTS = (".config/mise/lib", ".config/prebuilt", "Scripts/control-plane")
+SCRIPTS = (".config/mise/lib", "Scripts/control-plane")
 
 
 def git(*args, check=True, repo=REPO) -> subprocess.CompletedProcess:
@@ -97,40 +95,3 @@ def commit_keys(commit: str, inputs_code: str, key_code: str, argument: str = ""
         extract(commit, json.loads(listed), root, repo)
         return run_script(root, key_code, argument)
 
-
-def engine(base: str, hosts):
-    commit = merge_base(base)
-    print(f"Engine keys, {base} (merge base {commit[:12]}) and this checkout:")
-    needed = []
-    for host in hosts:
-        before = commit_keys(commit, ENGINE_INPUTS, ENGINE_KEY, host)
-        after = chromium_engine.engine_key(REPO, host)
-        if before == after:
-            print(f"  {host:<10} {after[:16]}  unchanged, published with the base")
-            continue
-        tag = chromium_engine.release_tag(after, host)
-        needed.append(tag)
-        print(f"  {host:<10} {after[:16]}  changed from {before[:16] if before else 'no engine'}: needs {tag}")
-    if needed:
-        print("A maintainer publishes each before the merge (CrestEngines/Chromium/README.md, Releasing).")
-    else:
-        print("No engine needs publishing.")
-
-
-def content(base: str):
-    commit = merge_base(base)
-    before = commit_keys(commit, FILTER_INPUTS, FILTER_KEY)
-    key = content_filter.artifact_key()
-    locked = content_filter.read_lock()["key"]
-    print(f"Content filter key, {base} (merge base {commit[:12]}) and this checkout:")
-    if before == key:
-        print(f"  {key[:16]}  unchanged, published with the base")
-        return
-    print(f"  {key[:16]}  changed from {before[:16] if before else 'no content filter'}: "
-          f"needs {content_filter.release_tag(key)}")
-    for family in sorted(content_filter.FAMILY_HOSTS):
-        print(f"  {family:<8} {content_filter.asset_name(key, family)}, built on {content_filter.FAMILY_HOSTS[family]}")
-    if locked != key:
-        print(f"{content_filter.LOCK} names {locked[:16]}: run `mise run filter lock` "
-              "and commit the lock.")
-    print("The Content filter workflow builds and publishes it in the merge queue (CrestCore/native/ContentFilter/README.md).")

@@ -25,10 +25,6 @@ import chromium_engine
 import chromium_host
 
 
-def default_workspace() -> Path:
-    return Path(os.environ.get("CREST_CHROMIUM_WORKSPACE") or Path.home() / "Dev/CrestChromium").expanduser()
-
-
 def mac_workspace(workspace: Path):
     from chromium_fork import Workspace
     return Workspace(workspace)
@@ -43,11 +39,12 @@ def default_source(workspace: Path, host: str) -> Path:
 def options(arguments):
     """The workspace and host `arguments` name, and the arguments left for the step."""
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--workspace", type=Path, default=None)
+    parser.add_argument("--workspace", type=Path)
     parser.add_argument("--host", choices=sorted(chromium_engine.HOST_INPUTS))
     args, rest = parser.parse_known_args(arguments)
     host = args.host or chromium_host.detected()
-    workspace = (args.workspace or default_workspace()).expanduser().resolve()
+    workspace = Path(args.workspace or os.environ.get("CREST_CHROMIUM_WORKSPACE")
+                     or Path.home() / "Dev/CrestChromium").expanduser().resolve()
     return workspace, host, rest
 
 

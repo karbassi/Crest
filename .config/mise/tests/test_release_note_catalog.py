@@ -285,7 +285,7 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
         import release_note_catalog
 
         catalog = release_note_catalog.read_catalog_at(self.repository, "HEAD")
-        newest = catalog.newest
+        newest = catalog.versions[-1]
         self.assertEqual(str(newest.version), "0.1.3")
         self.assertEqual(newest.write_up.summary, "Crest keeps downloads reliable.")
 

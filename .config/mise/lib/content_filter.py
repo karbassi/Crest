@@ -22,13 +22,11 @@ It runs under the Python 3.9 that Xcode's build phases find.
 """
 import json
 from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from content_filter_recipe import (  # noqa: E402,F401
-    CRATE, DEPLOYMENT_TARGETS, FAMILY_HOSTS, HEADER, MEMBER_DATE, REPOSITORY, TARGETS, cargo, cargo_environment,
-    compile_library, host_family, library_name, member, package, runtimes, sha256, target_directory, toolchain)
-from input_key import input_key, location  # noqa: E402
+from content_filter_recipe import (  # noqa: F401
+    CRATE, DEPLOYMENT_TARGETS, FAMILY_HOSTS, REPOSITORY, TARGETS, cargo, cargo_environment,
+    compile_library, host_family, library_name, member, package, sha256)
+from input_key import input_key
 
 LOCK = f"{CRATE}/artifact.lock.json"
 # Everything compiled into the content filter, by name.
@@ -45,7 +43,7 @@ INPUT_NAMES = (
 # and the key, and the archive published under it, stays as it was.
 MOVED_INPUTS = {}
 # Where each input lives now, which the core's Xcode build watches.
-INPUTS = tuple(location(name, MOVED_INPUTS) for name in INPUT_NAMES)
+INPUTS = tuple(MOVED_INPUTS.get(name, name) for name in INPUT_NAMES)
 
 
 def artifact_key(repo: Path = REPOSITORY) -> str:

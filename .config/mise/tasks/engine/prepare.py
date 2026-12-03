@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
 
 REPO = chromium_host.REPO
-ENGINE = chromium_host.ENGINE
+ENGINE = REPO / "CrestEngines/Chromium"
 
 
 def run(args, cwd, environment=None):

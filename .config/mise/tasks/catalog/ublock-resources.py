@@ -32,8 +32,7 @@ import urllib.request
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPOSITORY / ".config/mise/lib"))
-from repository import REPOSITORY as GITHUB_REPOSITORY  # noqa: E402
+GITHUB_REPOSITORY = "crest-browser/Crest"
 
 LOCK = REPOSITORY / "CrestCore/native/ContentFilter/ublock-resources.lock.json"
 LIBRARY = REPOSITORY / "CrestCore/src/CrestCore/Application/ContentBlocking/FilterLibrary.cs"

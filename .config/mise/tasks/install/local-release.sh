@@ -14,7 +14,7 @@ set -euo pipefail
 # This file is .config/mise/tasks/install/local-release.sh.
 repository_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 application_path="/Applications/Crest.app"
-repository="$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from repository import REPOSITORY; print(REPOSITORY)' "$repository_root/.config/mise/lib")"
+repository="crest-browser/Crest"
 # Crest signs as the team project.yml builds with.
 team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' "$repository_root/project.yml")"
 [[ -n "$team_id" ]] || { echo "project.yml names no DEVELOPMENT_TEAM." >&2; exit 1; }

@@ -15,28 +15,19 @@ REPOSITORY = Path(__file__).resolve().parents[3]
 # Each Mac architecture Crest ships, with the .NET runtime that builds it.
 RUNTIMES = {"arm64": "osx-arm64", "x86_64": "osx-x64"}
 LIBRARY = "CrestCore.Native.dylib"
-DEFAULT_OUTPUT = REPOSITORY / "CrestCore/artifacts/mac-core"
 
 
 def dotnet_path():
     """The .NET SDK the core builds with, or None without one: mise's pinned
-    SDK first, since Xcode runs build phases without the shell's PATH. Only a
-    dotnet that has the SDK global.json pins counts."""
-    candidates = [os.environ.get("CREST_DOTNET"), mise_dotnet_path(), shutil.which("dotnet"),
+    SDK first, since Xcode runs build phases without the shell's PATH, and a
+    checkout mise doesn't trust yet says so, since its SDK is otherwise
+    skipped. Only a dotnet that has the SDK global.json pins counts: in the
+    repository `dotnet --version` fails when it has none that the pin's
+    roll-forward accepts."""
+    candidates = [os.environ.get("CREST_DOTNET"), mise_tool_path("dotnet", warn=True), shutil.which("dotnet"),
                   str(Path.home() / ".dotnet/dotnet"), "/usr/local/share/dotnet/dotnet"]
-    return next((p for p in candidates if p and Path(p).is_file() and has_pinned_sdk(p)), None)
-
-
-def has_pinned_sdk(dotnet) -> bool:
-    """Whether `dotnet` resolves the SDK global.json pins: in the repository
-    it fails when it has none that the pin's roll-forward accepts."""
-    return subprocess.run([dotnet, "--version"], cwd=REPOSITORY, capture_output=True).returncode == 0
-
-
-def mise_dotnet_path():
-    """The SDK global.json pins, as mise installed it, or None. A checkout
-    mise doesn't trust yet says so, since its SDK is otherwise skipped."""
-    return mise_tool_path("dotnet", warn=True)
+    return next((p for p in candidates if p and Path(p).is_file()
+                 and subprocess.run([p, "--version"], cwd=REPOSITORY, capture_output=True).returncode == 0), None)
 
 
 def mise_tool_path(tool, warn=False):
@@ -52,12 +43,9 @@ def mise_tool_path(tool, warn=False):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def publish(dotnet, output: Path, architectures=tuple(RUNTIMES), environment=None, cross_checks=False) -> Path:
+def publish(dotnet, output: Path, architectures, environment=None, cross_checks=False) -> Path:
     """Publishes the core for each of `architectures` under `output`, and
     answers the library there that holds every one of them."""
-    unknown = [architecture for architecture in architectures if architecture not in RUNTIMES]
-    if unknown or not architectures:
-        raise RuntimeError(f"The Mac core builds for {', '.join(RUNTIMES)}, not {' '.join(architectures) or 'nothing'}")
     slices = []
     for architecture in architectures:
         runtime = RUNTIMES[architecture]
@@ -75,8 +63,3 @@ def publish(dotnet, output: Path, architectures=tuple(RUNTIMES), environment=Non
         subprocess.run(["lipo", "-create", *map(str, slices), "-output", str(pending)], check=True)
     pending.replace(library)
     return library
-
-
-def architectures_of(library: Path) -> set:
-    """The architectures `library` holds."""
-    return set(subprocess.check_output(["lipo", "-archs", str(library)], text=True).split())
