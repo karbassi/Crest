@@ -81,9 +81,20 @@ ENTRY_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # What a pull request may change without a release note: documentation,
 # Markdown anywhere, the repository's own tooling, and the version file, which
 # has its own rule. Everything else reaches the apps.
-NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", "Scripts/")
-# Engine and packaging scripts shape what ships.
-NOTED_FOLDERS = ("Scripts/control-plane/",)
+NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", ".config/mise/")
+# The scripts that build, package and publish the core and the engine, and
+# the modules they share, shape what ships. The mise tasks that only run them
+# are tooling.
+NOTED_FOLDERS = (
+    "Scripts/control-plane/", ".config/mise/publish/", ".config/mise/lib/ublock-resources/",
+    ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
+    ".config/mise/tasks/package/chromium-host.py", ".config/mise/tasks/engine/fork.py",
+    ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",
+    ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected-prebuilts.py",
+    ".config/mise/lib/chromium_artifact.py", ".config/mise/lib/chromium_fork.py", ".config/mise/lib/content_filter.py",
+    ".config/mise/lib/engine-workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
+    ".config/mise/lib/xcode-task.sh",
+)
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 
 

@@ -21,6 +21,9 @@ on:
       - CrestContracts/include/**
       - CrestCore/native/ContentFilter/include/**
       - Scripts/control-plane/**
+      - .config/mise/lib/chromium_*.py
+      - .config/mise/tasks/engine/**
+      - .config/mise/publish/engine*.py
       - .config/mise/tasks/package/windows.py
   workflow_dispatch:
     inputs:

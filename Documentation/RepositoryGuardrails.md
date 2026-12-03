@@ -86,8 +86,9 @@ pull request that changes app code without adding a fragment, that changes,
 moves or deletes an existing entry, that adds entries anywhere but a new
 fragment, or that changes `Config/Version.xcconfig` without opening a new
 release line. Documentation, Markdown and the repository's own tooling
-(`.github/`, `Scripts/` outside `Scripts/control-plane/`) need
-no fragment. Check a branch's committed changes, or the working notes, with:
+(`.github/`, and `.config/mise/` except the scripts that build, package or
+publish the core and the engine) need no fragment. Check a branch's committed
+changes, or the working notes, with:
 
 ```sh
 python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main
