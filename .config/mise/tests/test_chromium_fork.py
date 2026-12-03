@@ -436,7 +436,8 @@ class StableEngineKeyTests(unittest.TestCase):
             git("init", "-q")
             git("config", "user.email", "test@example.com")
             git("config", "user.name", "Test")
-            script = repo / ".config/prebuilt/chromium_engine.py"
+            # The newest stable release predates the move to .config/prebuilt.
+            script = repo / "Scripts/control-plane/chromium_engine.py"
             script.parent.mkdir(parents=True)
             script.write_bytes(b'import hashlib\nfrom pathlib import Path\nINPUTS = ("old-input.txt",)\n'
                                b'def engine_key(repo):\n'

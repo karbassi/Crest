@@ -852,8 +852,12 @@ def stable_engine_key(repo, repository):
     # comes from the release's script over the inputs it names.
     with tempfile.TemporaryDirectory(prefix="stable-inputs-") as temporary:
         root = Path(temporary)
-        extract([".config/prebuilt"], root)
-        script = root / ".config/prebuilt/chromium_engine.py"
+        # A release from before the engine scripts moved keeps them in Scripts/control-plane.
+        folder = next(folder for folder in (".config/prebuilt", "Scripts/control-plane")
+                      if subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{ref}:{folder}/chromium_engine.py"],
+                                        capture_output=True).returncode == 0)
+        extract([folder], root)
+        script = root / folder / "chromium_engine.py"
         specification = importlib.util.spec_from_file_location("stable_chromium_engine", script)
         stable = importlib.util.module_from_spec(specification)
         sys.path.insert(0, str(script.parent))
