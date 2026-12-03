@@ -21,8 +21,44 @@
         ReferenceOutputAssembly="false" OutputItemType="CrestContractGenerator"
         GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;NativeLib" />
   </ItemGroup>
-  <Target Name="CrestGenerateContracts" AfterTargets="ResolveProjectReferences" BeforeTargets="CoreCompile">
-    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;@(CrestContractGenerator)&quot; --root &quot;$(MSBuildThisFileDirectory)../../..&quot;" />
+  <!-- The generator reads the core assembly beside it and the string catalog,
+       and writes the untracked sources below. It reruns when one of those
+       inputs changes or an output is missing. -->
+  <PropertyGroup>
+    <CrestRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../..'))</CrestRepositoryRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <CrestGeneratedContract Include="$(CrestRepositoryRoot)/CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs" />
+    <CrestGeneratedContract Include="$(CrestRepositoryRoot)/CrestShared/Infrastructure/Core/Generated/CoreContracts.generated.swift" />
+    <CrestGeneratedContract Include="$(CrestRepositoryRoot)/CrestShared/Infrastructure/Core/Generated/CoreCodec.generated.swift" />
+    <CrestGeneratedContract Include="$(CrestRepositoryRoot)/CrestContracts/include/crest_contracts.h" />
+    <CrestGeneratedContract Include="$(CrestRepositoryRoot)/CrestDesktop/ui/packages/contracts/src/contracts.generated.ts" />
+  </ItemGroup>
+  <Target Name="CrestCheckGeneratedContracts" AfterTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <CrestContractsStamp>$(IntermediateOutputPath)contracts.stamp</CrestContractsStamp>
+    </PropertyGroup>
+    <Delete Files="$(CrestContractsStamp)" Condition="!Exists('%(CrestGeneratedContract.Identity)')" />
+  </Target>
+  <Target Name="CrestGenerateContracts" AfterTargets="CrestCheckGeneratedContracts" BeforeTargets="CoreCompile"
+      Inputs="@(CrestContractGenerator);@(CrestContractGenerator->'%(RootDir)%(Directory)CrestCore.dll');$(CrestRepositoryRoot)/CrestShared/Resources/Localizable.xcstrings"
+      Outputs="$(CrestContractsStamp)">
+    <!-- The dotnet that runs this build: the CLI and Visual Studio 2026 set
+         DOTNET_HOST_PATH, older Visual Studio only the SDK's root. -->
+    <PropertyGroup>
+      <CrestDotnetHost>$(DOTNET_HOST_PATH)</CrestDotnetHost>
+      <CrestDotnetHost Condition="'$(CrestDotnetHost)' == ''">$(DOTNET_EXPERIMENTAL_HOST_PATH)</CrestDotnetHost>
+      <CrestDotnetHost Condition="'$(CrestDotnetHost)' == '' and '$(NetCoreRoot)' != '' and '$(OS)' == 'Windows_NT'">$([MSBuild]::EnsureTrailingSlash('$(NetCoreRoot)'))dotnet.exe</CrestDotnetHost>
+      <CrestDotnetHost Condition="'$(CrestDotnetHost)' == '' and '$(NetCoreRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NetCoreRoot)'))dotnet</CrestDotnetHost>
+      <CrestDotnetHost Condition="'$(CrestDotnetHost)' == '' or !Exists('$(CrestDotnetHost)')">dotnet</CrestDotnetHost>
+    </PropertyGroup>
+    <Exec Command="&quot;$(CrestDotnetHost)&quot; &quot;@(CrestContractGenerator)&quot; --root &quot;$(CrestRepositoryRoot)&quot;" />
+    <Touch Files="$(CrestContractsStamp)" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(CrestContractsStamp)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="CrestCompileGeneratedContracts" AfterTargets="CrestGenerateContracts" BeforeTargets="CoreCompile">
     <ItemGroup>
       <Compile Remove="Generated/ContractCodec.g.cs" />
       <Compile Include="Generated/ContractCodec.g.cs" />
