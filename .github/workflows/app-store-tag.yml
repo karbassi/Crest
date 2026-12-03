@@ -1,0 +1,54 @@
+name: Tag App Store release
+
+# Apple decides when an approved iPhone and iPad version goes live, so this
+# checks App Store Connect a few times a day and records the live version as an
+# annotated ios-v<version> tag at the commit on main that carries it. A tag a
+# workflow pushes with its token starts no other workflow, so a new tag starts
+# Refresh crestbrowser.com itself.
+on:
+  schedule:
+    - cron: "47 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crest-app-store-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag the live App Store version
+    # Forks hold no App Store Connect key.
+    if: github.repository == 'crest-browser/Crest'
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          ref: main
+          # Versions are counted over main's whole history.
+          fetch-depth: 0
+
+      # The repository-scope App Store Connect key; reading versions needs no
+      # more than the Developer role.
+      - name: Tag the live version
+        id: tag
+        env:
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 Scripts/tag-app-store-release.py
+
+      - name: Refresh crestbrowser.com
+        if: steps.tag.outputs.tagged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
