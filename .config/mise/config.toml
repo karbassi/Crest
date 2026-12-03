@@ -1,6 +1,6 @@
 # Crest's pinned tools. Run `mise trust` and `mise install` once per clone,
 # then `mise run bootstrap`; `mise tasks` lists the rest, which mise finds in
-# .config/mise/tasks: one-line tasks in its TOML files, longer ones as files.
+# .config/mise/tasks, one file each.
 
 min_version = "2026.9.0"
 

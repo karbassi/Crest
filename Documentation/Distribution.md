@@ -317,7 +317,7 @@ Before approving a Stable release in `production-stable`:
    preserving Space and tab identity, engine profiles, and unsaved-changes prompts.
 
 A new release line starts by setting its anchor with
-`mise run version:set -- --release X.Y.Z`; fixes never change the version. Keep
+`mise run version:set --release X.Y.Z`; fixes never change the version. Keep
 `CURRENT_PROJECT_VERSION` unchanged; the distribution workflows own build
 numbers.
 

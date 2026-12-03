@@ -10,7 +10,7 @@ set -euo pipefail
 
 [[ $OSTYPE == darwin* ]] || { echo "install:local-release needs macOS and Xcode." >&2; exit 1; }
 
-# This file is .config/mise/tasks/install/local-release.
+# This file is .config/mise/tasks/install/local-release.sh.
 repository_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 application_path="/Applications/Crest.app"
 repository="$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from repository import REPOSITORY; print(REPOSITORY)' "$repository_root/Scripts/control-plane")"

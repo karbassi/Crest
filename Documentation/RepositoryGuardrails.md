@@ -13,7 +13,7 @@ mise run lint:swift
 For a branch or pull request, include every Swift file changed since a known base:
 
 ```sh
-mise run lint:swift -- --base main
+mise run lint:swift --base main
 ```
 
 The task runs `Scripts/check-swift-format.py`, which only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Print the workspace's Chromium source directory for this machine's engine; pass `--host HOST`"
+set -euo pipefail
+
+# The engine steps work in the Chromium workspace ($CREST_CHROMIUM_WORKSPACE,
+# else ~/Dev/CrestChromium) and pass every other argument to the step's
+# script. Publishing an engine stays a maintainer's explicit script run.
+exec python Scripts/control-plane/engine-workspace.py source "$@"

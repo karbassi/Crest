@@ -31,13 +31,13 @@ r/CrestBrowser and Discord.
 3. From the repository root, run `mise trust`, then `mise install`.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
-`mise tasks` lists the other tasks, defined in `.config/mise/tasks/`. A task's form follows what it does:
+`mise tasks` lists the other tasks. Each is its own executable file under `.config/mise/tasks/`, and its folder is its namespace: `lint/dotnet.sh` is `mise run lint:dotnet`.
 
-- A task that is one command lives in one of the TOML files there. mise runs it under the platform's own shell, so it also works in native Windows; tasks that only native Windows can run, such as building the Windows engine or package, stay in this form.
-- A task with more steps is its own bash file, starting with `#!/usr/bin/env bash`. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`, and start a task that needs macOS with a check that says so.
-- A task whose logic suits Python more than a shell, such as `bootstrap.py`, is a Python file starting with `#!/usr/bin/env python`.
+- A task is a bash file, `.sh`, starting with `#!/usr/bin/env bash`, unless its logic suits Python better. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`, and start a task that needs macOS with a check that says so.
+- A task whose logic suits Python, such as `bootstrap.py`, is a `.py` file starting with `#!/usr/bin/env python`.
+- `#MISE` lines under the shebang give its description and dependencies, and `#USAGE` lines its arguments, so `mise run <task> --help` describes it. A task runs from the repository root.
 
-On Windows, bash tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, and every task but the native Windows ones runs there.
+On Windows, tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, where every task but the native Windows ones runs.
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
@@ -62,7 +62,7 @@ For desktop interface changes, run `npm run typecheck` and `npm run build` in
 `CrestDesktop/ui`, and `dotnet test` for the core it links.
 
 For repository-only changes, run `Scripts/check-architecture.py` and
-`mise run lint:swift`; use `mise run lint:swift -- --base main` to include committed branch
+`mise run lint:swift`; use `mise run lint:swift --base main` to include committed branch
 changes in the formatting check.
 `mise run audit:periphery` repeats the dead-code evidence audit across every
 app scheme and configuration when Periphery is installed. Its output never
@@ -141,7 +141,7 @@ version of its merge base with `main`, and local and Xcode builds show the
 anchor version with build `1`.
 
 Opening a major or minor release line is a separate release decision. Use
-`mise run version:set -- --release X.Y.Z` only when that line has been
+`mise run version:set --release X.Y.Z` only when that line has been
 explicitly approved. The release workflows own distributed integer build
 numbers while the repository keeps build `1` as its local fallback.
 

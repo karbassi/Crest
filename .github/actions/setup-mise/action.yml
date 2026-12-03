@@ -14,6 +14,13 @@ runs:
       shell: bash
       run: echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
+    # mise starts a bash task with the first bash on PATH. On Windows that must
+    # be Git Bash, not the WSL launcher in System32.
+    - name: Put Git Bash first on PATH
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\bin"
+
     - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       with:
         version: 2026.12.1

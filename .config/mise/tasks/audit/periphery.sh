@@ -2,7 +2,7 @@
 #MISE description="macOS: report unused Swift code with Periphery"
 set -euo pipefail
 
-# This file is .config/mise/tasks/audit/periphery.
+# This file is .config/mise/tasks/audit/periphery.sh.
 repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-$(cd "$(dirname "$0")/../../../.." && pwd)}"
 periphery="${CREST_PERIPHERY:-}"
 
