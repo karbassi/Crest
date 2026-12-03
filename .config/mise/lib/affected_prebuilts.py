@@ -8,7 +8,6 @@ engines and content filter families its merge needs. A key that did not change
 is already published with the base. The base's keys come from the base's own
 scripts, since a later checkout may key its inputs another way.
 """
-import argparse
 import io
 import json
 from pathlib import Path
@@ -137,26 +136,6 @@ def content(base: str):
     for family in sorted(content_filter.FAMILY_HOSTS):
         print(f"  {family:<8} {content_filter.asset_name(key, family)}, built on {content_filter.FAMILY_HOSTS[family]}")
     if locked != key:
-        print(f"{content_filter.LOCK} names {locked[:16]}: run `python .config/mise/lib/content_filter.py lock` "
+        print(f"{content_filter.LOCK} names {locked[:16]}: run `mise run filter lock` "
               "and commit the lock.")
     print("The Content filter workflow builds and publishes it in the merge queue (CrestCore/native/ContentFilter/README.md).")
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="artifact", required=True)
-    engines = commands.add_parser("engine", help="Each host's Chromium engine")
-    engines.add_argument("--host", choices=sorted(chromium_engine.HOST_INPUTS),
-                         help="One host (default: every host)")
-    commands.add_parser("filter", help="The content filter")
-    for command in commands.choices.values():
-        command.add_argument("--base", default="origin/main", help="The branch the change merges into (default: origin/main)")
-    args = parser.parse_args()
-    if args.artifact == "engine":
-        engine(args.base, [args.host] if args.host else sorted(chromium_engine.HOST_INPUTS))
-    else:
-        content(args.base)
-
-
-if __name__ == "__main__":
-    main()

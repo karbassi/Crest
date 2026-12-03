@@ -137,9 +137,9 @@ jobs:
           # plus the commits on main since it (.config/mise/lib/crest_version.py). A
           # Stable tag must name a commit on main's own history.
           if [[ "$channel" == "stable" ]]; then
-            marketing_version="$(python3 .config/mise/lib/crest_version.py --on-main)"
+            marketing_version="$(python3 .config/mise/tasks/version.py --on-main)"
           else
-            marketing_version="$(python3 .config/mise/lib/crest_version.py)"
+            marketing_version="$(python3 .config/mise/tasks/version.py)"
           fi
 
           # Crest refuses an update that isn't newer than the one it runs, so

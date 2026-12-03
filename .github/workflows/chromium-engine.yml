@@ -65,7 +65,7 @@ jobs:
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .config/mise/lib/chromium_artifact.py
+        run: python3 .config/mise/tasks/engine/status.py
       - name: Require an enabled builder for a missing engine
         if: steps.engine.outputs.ready != 'true'
         env:
@@ -136,4 +136,4 @@ jobs:
       - name: Verify release is ready for packaging
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .config/mise/lib/chromium_artifact.py --require
+        run: python3 .config/mise/tasks/engine/status.py --require

@@ -53,7 +53,7 @@ runs:
         set -euo pipefail
         engine_root="$(cygpath -u "$RUNNER_TEMP")/crest-windows/engine"
         mkdir -p "$engine_root"
-        python .config/mise/lib/chromium_artifact.py --require --host win-x64
+        python .config/mise/tasks/engine/status.py --require --host win-x64
         tag="$(python Scripts/control-plane/chromium_engine.py tag --host win-x64)"
         asset="$(python Scripts/control-plane/chromium_engine.py asset --host win-x64)"
         if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" \

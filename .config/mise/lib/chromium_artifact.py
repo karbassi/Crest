@@ -1,7 +1,5 @@
 """Require a complete published engine matching the full input key."""
-import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 
@@ -10,7 +8,7 @@ import sys
 # scripts their keys hash stay in Scripts/control-plane.
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
 import chromium_engine
-from repository import REPOSITORY
+from repository import REPOSITORY  # noqa: F401 (chromium_fork reads it here)
 
 
 def release_ready(release, key, host=chromium_engine.MAC):
@@ -32,24 +30,3 @@ def published_release(repository, key, host=chromium_engine.MAC):
             return None
         raise RuntimeError(f"Cannot inspect the engine release: {result.stderr.strip()}")
     return json.loads(result.stdout)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", REPOSITORY))
-    parser.add_argument("--require", action="store_true")
-    parser.add_argument("--host", choices=sorted(chromium_engine.HOST_INPUTS), default=chromium_engine.MAC)
-    args = parser.parse_args()
-    key = chromium_engine.engine_key(chromium_engine.REPO, args.host)
-    ready = release_ready(published_release(args.repository, key, args.host), key, args.host)
-    tag = chromium_engine.release_tag(key, args.host)
-    print(f"{tag}: {'published' if ready else 'build required'}")
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with Path(output).open("a") as stream:
-            stream.write(f"ready={str(ready).lower()}\nengine_tag={tag}\n")
-    if args.require and not ready:
-        raise SystemExit("The required engine has not been published")
-
-
-if __name__ == "__main__":
-    main()

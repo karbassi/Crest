@@ -20,9 +20,7 @@ the machine it runs on.
 
 It runs under the Python 3.9 that Xcode's build phases find.
 """
-import argparse
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -31,7 +29,6 @@ import sys
 # The shared modules live in .config/mise/lib; the engine and content filter
 # scripts their keys hash stay in Scripts/control-plane.
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
-import repository  # noqa: E402
 from content_filter_recipe import (  # noqa: E402,F401
     CRATE, DEPLOYMENT_TARGETS, FAMILY_HOSTS, HEADER, MEMBER_DATE, REPOSITORY, TARGETS, cargo, cargo_environment,
     compile_library, host_family, library_name, member, package, runtimes, sha256, target_directory, toolchain)
@@ -161,64 +158,3 @@ def published(repository: str, key: str) -> bool:
     names = {item["name"] for item in release.get("assets", []) if item.get("state") == "uploaded"}
     expected = {name for family in FAMILY_HOSTS for name in (asset_name(key, family), checksum_name(key, family))}
     return not release.get("draft") and key in (release.get("body") or "") and expected <= names
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    for field in ("key", "tag", "asset"):
-        commands.add_parser(field)
-    lock_command = commands.add_parser("lock", help=f"Write the sources' key to {LOCK}")
-    lock_command.add_argument("--check", action="store_true", help="Fail when the lock names another key")
-    build_command = commands.add_parser("build", help="Build one family's archive and manifest from source")
-    build_command.add_argument("--output", type=Path,
-                               help="Where the archive goes (default: the crate's target/artifact)")
-    build_command.add_argument("--family", choices=sorted(FAMILY_HOSTS),
-                               help="The family to build (default: this machine's)")
-    commands.add_parser("notices", help=f"Rewrite {NOTICES} from the crates Cargo.lock resolves")
-    published_command = commands.add_parser("published", help="Say whether the locked key is released")
-    published_command.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", repository.REPOSITORY))
-    published_command.add_argument("--require", action="store_true", help="Fail when it is not")
-    published_command.add_argument("--state", action="store_true",
-                                   help="Print only `published` or `missing`, for a workflow to read")
-    args = parser.parse_args()
-
-    if args.command == "notices":
-        (REPOSITORY / NOTICES).write_text(notices())
-        print(f"Wrote {NOTICES} for {len(crates())} crates.")
-        return
-    if args.command == "published":
-        key = read_lock()["key"]
-        ready = published(args.repository, key)
-        if args.state:
-            print("published" if ready else "missing")
-        else:
-            print(f"{release_tag(key)}: {'published' if ready else 'not published'}")
-        if args.require and not ready:
-            raise SystemExit("The Content filter workflow publishes it in the merge queue, or once the change "
-                             "reaches main")
-        return
-    if args.command == "lock":
-        key, locked = artifact_key(), read_lock()["key"]
-        if not args.check:
-            write_lock(key)
-            print(f"{LOCK} names {key[:16]}.")
-        elif locked != key:
-            raise SystemExit(f"{LOCK} names key {locked[:16]}, but the sources hash to {key[:16]}: run "
-                             "`python .config/mise/lib/content_filter.py lock` and commit the lock")
-        else:
-            print(f"{LOCK} names the sources' key, {key[:16]}.")
-        return
-
-    if args.command in ("key", "tag", "asset"):
-        key = artifact_key()
-        print({"key": key, "tag": release_tag(key), "asset": asset_name(key, host_family())}[args.command])
-        return
-    family = args.family or host_family()
-    output = args.output or REPOSITORY / CRATE / "target/artifact"
-    entry = build(REPOSITORY, output, family)
-    print(f"Built {entry['archive']} (sha256 {entry['sha256']}) in {output}.")
-
-
-if __name__ == "__main__":
-    main()

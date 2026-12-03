@@ -109,7 +109,7 @@ jobs:
           # A branch carries the version of its merge base with main, so the
           # Development build it moves people to is always newer.
           marketing_version="$(
-            python3 .config/mise/lib/crest_version.py --main "refs/remotes/origin/${default_branch}"
+            python3 .config/mise/tasks/version.py --main "refs/remotes/origin/${default_branch}"
           )"
           build_epoch=1000
           build_number="$((build_epoch + GITHUB_RUN_NUMBER))"

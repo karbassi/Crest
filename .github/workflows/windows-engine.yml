@@ -50,7 +50,7 @@ jobs:
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .config/mise/lib/chromium_artifact.py --host win-x64
+        run: python3 .config/mise/tasks/engine/status.py --host win-x64
       - name: Require an enabled builder for a missing engine
         # Only a release's call needs the engine now; a push waits for the builder.
         if: steps.engine.outputs.ready != 'true' && inputs.source_sha != ''
@@ -96,7 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          py -3 .config/mise/lib/chromium_artifact.py --host win-x64
+          py -3 .config/mise/tasks/engine/status.py --host win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($env:PUBLISH -ne 'true') { "ready=false" >> $env:GITHUB_OUTPUT }
       - name: Prepare pinned sources
@@ -144,4 +144,4 @@ jobs:
       - name: Verify release is ready for packaging
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .config/mise/lib/chromium_artifact.py --require --host win-x64
+        run: python3 .config/mise/tasks/engine/status.py --require --host win-x64

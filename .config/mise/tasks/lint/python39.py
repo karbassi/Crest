@@ -29,7 +29,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
 # The scripts a build runs, as repository paths: Xcode's build phases
 # (project.yml), MSBuild's targets (CrestCore) and the App Store archive
-# workflow's guard, which runs before mise and imports crest_version. The
+# workflow's guard, which runs version.py before mise. The
 # modules they import from their own folder, .config/mise/lib or
 # Scripts/control-plane are found and checked too. A script added to one of
 # those builds joins this list.
@@ -39,7 +39,7 @@ ENTRY_POINTS = (
     ".config/mise/tasks/build/apple-core.py",
     ".config/mise/tasks/package/apple-core.py",
     ".config/mise/tasks/filter/fetch.py",
-    ".config/mise/lib/crest_version.py",
+    ".config/mise/tasks/version.py",
 )
 
 TARGET = (3, 9)

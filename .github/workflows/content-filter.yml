@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
 
       - name: Check that the lock names the sources' key
-        run: python3 .config/mise/lib/content_filter.py lock --check
+        run: python3 .config/mise/tasks/filter.py lock --check
 
       - name: Look for the key's release
         id: key
@@ -47,8 +47,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          echo "tag=$(python3 .config/mise/lib/content_filter.py tag)" >> "$GITHUB_OUTPUT"
-          echo "state=$(python3 .config/mise/lib/content_filter.py published --state)" >> "$GITHUB_OUTPUT"
+          echo "tag=$(python3 .config/mise/tasks/filter.py tag)" >> "$GITHUB_OUTPUT"
+          echo "state=$(python3 .config/mise/tasks/filter.py published --state)" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build the ${{ matrix.family }} content filter
@@ -85,7 +85,7 @@ jobs:
 
       - name: Build the ${{ matrix.family }} archive
         shell: bash
-        run: python .config/mise/lib/content_filter.py build --family "${{ matrix.family }}" --output "$RUNNER_TEMP/content-filter"
+        run: python .config/mise/tasks/filter.py build --family "${{ matrix.family }}" --output "$RUNNER_TEMP/content-filter"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -160,7 +160,7 @@ jobs:
             exit 1
           fi
           if [[ "$STATE" == published ]]; then
-            python3 .config/mise/lib/content_filter.py published
+            python3 .config/mise/tasks/filter.py published
           elif [[ "$EVENT_NAME" == pull_request ]]; then
             if [[ "$BUILD_RESULT" != success && ! ( "$DRAFT" == true && "$BUILD_RESULT" == skipped ) ]]; then
               echo "Every family must build before the merge queue publishes the content filter." >&2
@@ -168,5 +168,5 @@ jobs:
             fi
             echo "Every family builds; the merge queue publishes the content filter."
           else
-            python3 .config/mise/lib/content_filter.py published --require
+            python3 .config/mise/tasks/filter.py published --require
           fi

@@ -90,10 +90,10 @@ NOTED_FOLDERS = (
     ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
     ".config/mise/tasks/package/chromium-host.py", ".config/mise/tasks/engine/fork.py",
     ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",
-    ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected-prebuilts.py",
+    ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected_prebuilts.py",
     ".config/mise/lib/chromium_artifact.py", ".config/mise/lib/chromium_fork.py", ".config/mise/lib/content_filter.py",
-    ".config/mise/lib/engine-workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
-    ".config/mise/lib/xcode-task.sh",
+    ".config/mise/tasks/engine/workspace.py", ".config/mise/lib/mac_core.py", ".config/mise/lib/repository.py",
+    ".config/mise/lib/xcode-task.sh", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
 )
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 
@@ -599,7 +599,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
         if (proposed.major, proposed.minor) <= (previous.major, previous.minor):
             raise CatalogValidationError(
                 f"{VERSION_FILE_PATH} changes only to open a new release line "
-                f"(.config/mise/lib/crest_version.py set --release); versions come from git, so leave it at {previous}"
+                f"(mise run version set --release); versions come from git, so leave it at {previous}"
             )
 
     before_files = {file.path: file for file in notes_files(documents_at(repository_root, merge_base_sha))}

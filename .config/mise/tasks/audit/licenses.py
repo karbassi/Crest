@@ -124,7 +124,7 @@ def audit_content_filter_crates(catalog: dict) -> int:
     if actual != set(expected):
         raise RuntimeError(
             "Content filter crate inventory changed; update the license catalog and run "
-            ".config/mise/lib/content_filter.py notices: "
+            "`mise run filter notices`: "
             f"added {sorted(actual - set(expected))}, removed {sorted(set(expected) - actual)}."
         )
     notices = CONTENT_FILTER_NOTICES_PATH.read_text()

@@ -1,4 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Work on the engine in the Chromium workspace: `source`, `prepare`, `apply [--apply]`, `configure` or `build [--jobs N]`"
+#MISE raw_args=true
+# Every worktree shares the one Chromium workspace. Publishing an engine stays
+# a maintainer's explicit script run, from .config/mise/publish, where mise
+# looks for no tasks.
+#MISE lock="crest-chromium-workspace"
 """Run an engine build step on the prepared source in the Chromium workspace.
 
 The prepare, apply, configure and build scripts each take the source
@@ -22,11 +28,11 @@ import sys
 
 # The shared modules live in .config/mise/lib; the engine and content filter
 # scripts their keys hash stay in Scripts/control-plane.
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / "Scripts/control-plane")]
+sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "lib"), str(Path(__file__).resolve().parents[4] / "Scripts/control-plane")]
 import chromium_engine  # noqa: E402
 import chromium_host  # noqa: E402
 
-SCRIPTS = Path(__file__).resolve().parents[3] / "Scripts/control-plane"
+SCRIPTS = Path(__file__).resolve().parents[4] / "Scripts/control-plane"
 STEPS = {
     "prepare": "prepare-chromium.py",
     "apply": "apply-chromium-host.py",

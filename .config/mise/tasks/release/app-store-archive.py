@@ -73,7 +73,7 @@ def check_xcode(repository_root: pathlib.Path) -> str:
 
 def commit_version(repository_root: pathlib.Path) -> str:
     result = subprocess.run(
-        [sys.executable, str(REPOSITORY_ROOT / ".config/mise/lib/crest_version.py"),
+        [sys.executable, str(REPOSITORY_ROOT / ".config/mise/tasks/version.py"),
          "--repository-root", str(repository_root)],
         capture_output=True, text=True, check=False,
     )

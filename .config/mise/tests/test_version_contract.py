@@ -13,7 +13,7 @@ import unittest
 
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
-VERSION_SCRIPT = REPOSITORY_ROOT / ".config/mise/lib/crest_version.py"
+VERSION_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/version.py"
 
 
 class VersionContractTests(unittest.TestCase):
