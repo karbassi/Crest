@@ -25,17 +25,16 @@ the release line's anchor version, and each commit on main's first-parent
 history counts one patch past it:
 
 ```sh
-python3 .config/mise/lib/crest_version.py            # the version of HEAD
-python3 .config/mise/lib/crest_version.py --at REF   # the version of REF
-python3 .config/mise/lib/crest_version.py next       # the version the next commit on main gets
+mise run version             # the version of HEAD
+mise run version --at REF    # the version of REF
+mise run version next        # the version the next commit on main gets
 ```
 
 A branch takes the version of its merge base with `main`. The script needs the
 full history and refuses a shallow clone. Every published build passes its
-version to `xcodebuild` as `MARKETING_VERSION`; `.config/mise/lib/crest_version.py check`
-(`mise run version:check`) checks that the file holds only the anchor and that
+version to `xcodebuild` as `MARKETING_VERSION`; `mise run version check` checks that the file holds only the anchor and that
 the Info.plists take the version from the build settings. Opening a release
-line uses `.config/mise/lib/crest_version.py set --release X.Y.Z` and remains an explicit release
+line uses `mise run version set --release X.Y.Z` and remains an explicit release
 decision. Neither path changes `CURRENT_PROJECT_VERSION`; the release
 workflows own distributed build numbers.
 

@@ -35,7 +35,7 @@ r/CrestBrowser and Discord.
 
 - A task is a bash file, `.sh`, starting with `#!/usr/bin/env bash`, unless its logic suits Python better. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`, and start a task that needs macOS with a check that says so.
 - A task whose logic suits Python, such as `bootstrap.py`, is a `.py` file starting with `#!/usr/bin/env python`, or `python3` for a macOS-only one, which Xcode may run on the system's Python 3.9.
-- `#MISE` lines under the shebang give its description and dependencies, and `#USAGE` lines its arguments, so `mise run <task> --help` describes it. A task that only hands its arguments to a script sets `raw_args=true` instead, so the script answers `--help`. A task runs from the repository root.
+- `#MISE` lines under the shebang give its description and dependencies, and `#USAGE` lines its arguments, so `mise run <task> --help` describes it. A command with subcommands, such as `mise run version next` or `mise run filter lock --check`, is one Python task that parses its own arguments and sets `raw_args=true` instead, so it answers `--help` itself; it may import its logic from `.config/mise/lib/`. No task only hands its arguments to another script: a bash task that runs one exists for what it adds, such as defaults, environment, a `dir`, a `lock` or `sources` and `outputs`. A task runs from the repository root.
 - A task that needs macOS starts with a check that fails elsewhere, and is listed in `.config/mise/config.not-macos.toml`, the config environment `.config/miserc.toml` loads off macOS, so Linux and Windows don't list it.
 - A check `mise run check` should run carries `tags=["check"]`. A task only CI or a build calls carries `hide=true`. A task that rewrites files from others declares them as `sources` and `outputs`, so mise skips it while they are unchanged; `mise run --force` runs it anyway. Tasks that share state outside the checkout, such as the Chromium workspace, take the same `lock`.
 
@@ -139,13 +139,13 @@ Pull requests never set Crest's version. Versions use complete `X.Y.Z`
 semantic versioning, and each commit on `main` takes its version from git:
 `Config/Version.xcconfig` holds the release line's anchor version, and every
 later commit on main's first-parent history counts one patch past it
-(`python3 .config/mise/lib/crest_version.py` prints the version of `HEAD`). Pull
+(`mise run version` prints the version of `HEAD`). Pull
 requests therefore merge in any order without re-bumping. A branch shows the
 version of its merge base with `main`, and local and Xcode builds show the
 anchor version with build `1`.
 
 Opening a major or minor release line is a separate release decision. Use
-`mise run version:set --release X.Y.Z` only when that line has been
+`mise run version set --release X.Y.Z` only when that line has been
 explicitly approved. The release workflows own distributed integer build
 numbers while the repository keeps build `1` as its local fallback.
 

@@ -22,22 +22,22 @@ If the archive is not published yet and Rust is installed, the library is compil
 
 ## Changing it
 
-The key, which `mise run filter:key` prints, hashes the crate, its
+The key, which `mise run filter key` prints, hashes the crate, its
 `Cargo.lock`, the pinned `rust-toolchain.toml` and the build recipe,
 `Scripts/control-plane/content_filter_recipe.py`. Each input is hashed under its
 name, the path it had when it became an input, so moving one only adds it to
 `MOVED_INPUTS` in `content_filter.py` and leaves the key as it was.
-`content_filter.py` itself, the key, the lock and the command line, is not hashed. Any change to an input needs a new archive, which `mise run filter:affected` reports against `origin/main`:
+`content_filter.py` itself, the key, the lock and the command line, is not hashed. Any change to an input needs a new archive, which `mise run filter affected` reports against `origin/main`:
 
 1. Run `mise install`, which installs rustup and the Rust the crate's `rust-toolchain.toml` pins, so the core's builds compile your sources.
-2. Run `python .config/mise/lib/content_filter.py lock`, which writes the sources' key to the lock.
-3. When `Cargo.lock` changed, run `python .config/mise/lib/content_filter.py notices` and update `contentFilterCrates` in `Config/ThirdPartyDependencies.json`; the license audit compares both with the lock.
+2. Run `mise run filter lock`, which writes the sources' key to the lock.
+3. When `Cargo.lock` changed, run `mise run filter notices` and update `contentFilterCrates` in `Config/ThirdPartyDependencies.json`; the license audit compares both with the lock.
 4. Commit the lock with the change and say in the pull request that the content filter changed.
 
-`mise run filter:build` builds this machine's family, or the one `--family` names, into `target/artifact` with paths remapped, so the result does not depend on the machine's folders.
+`mise run filter build` builds this machine's family, or the one `--family` names, into `target/artifact` with paths remapped, so the result does not depend on the machine's folders.
 
 ## Releasing
 
 The `Content filter` workflow publishes every key on its own. On a pull request whose key has no release, it builds each family on a hosted runner (Apple on macOS, Windows and Linux) and the required `Content filter` check passes once all three build. In the merge queue it builds them again, attests each archive, and publishes the `content-filter-<key>` release, and the check passes only once that release is complete, so nothing merges without its filter. A push to `main` does the same as a backstop for changes that reached it outside the queue. Nothing is committed back.
 
-Publishing refuses unless the sources hash to the lock's key and each archive matches its manifest, and never replaces an archive a published release holds. Check a key with `mise run filter:published`.
+Publishing refuses unless the sources hash to the lock's key and each archive matches its manifest, and never replaces an archive a published release holds. Check a key with `mise run filter published`.

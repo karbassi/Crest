@@ -43,8 +43,8 @@ environment with `ninja` installed, and put that environment's `bin` directory
 on PATH. Then run:
 
 ```sh
-mise run engine:prepare
-mise run engine:build -- --jobs 4 --min-free-gib 15
+mise run engine:workspace prepare
+mise run engine:workspace build --jobs 4 --min-free-gib 15
 ```
 
 The engine tasks run `prepare-chromium.py`, `apply-chromium-host.py`,
@@ -53,16 +53,16 @@ Chromium workspace, `$CREST_CHROMIUM_WORKSPACE`, or `~/Dev/CrestChromium` when
 it is unset, and pass every argument after `--` to the script. On the Mac that
 source is the one `engine/fork.py` manages; another host's is
 `<workspace>/<first 16 characters of its engine key>/src`, as the Windows
-engine workflow lays it out. `mise run engine:source` prints it, and `--host`,
+engine workflow lays it out. `mise run engine:workspace source` prints it, and `--host`,
 `--source` and `--workspace` choose another. Without mise, run the scripts with
 `python` and pass `--source` yourself.
 
 | Task | Runs |
 | --- | --- |
-| `engine:prepare` | `prepare-chromium.py`, with the workspace's `downloads` cache; verifies a source that exists |
-| `engine:apply` | `apply-chromium-host.py`, read-only unless given `--apply` |
-| `engine:configure` | `configure-chromium.py`, `--configuration development` unless given another |
-| `engine:build` | `build-chromium-baseline.py` |
+| `engine:workspace prepare` | `prepare-chromium.py`, with the workspace's `downloads` cache; verifies a source that exists |
+| `engine:workspace apply` | `apply-chromium-host.py`, read-only unless given `--apply` |
+| `engine:workspace configure` | `configure-chromium.py`, `--configuration development` unless given another |
+| `engine:workspace build` | `build-chromium-baseline.py` |
 | `engine:key` | the host's engine key (`--host mac-arm64` or `win-x64`) |
 | `engine:status` | whether the host's engine for this checkout is published (needs `gh`) |
 | `engine:affected` | which hosts' engines the branch changes against `--base`, `origin/main` by default |
@@ -82,7 +82,7 @@ code and write-barrier verification. Use a separate diagnostic build when those
 checks are needed; do not compare its benchmark scores with shipping browsers.
 Changing these flags requires recompiling Chromium, not just the Swift framework.
 For an existing prepared checkout, stop its build, then run
-`mise run engine:configure` and rebuild with `mise run engine:build`. Configuration replaces the
+`mise run engine:workspace configure` and rebuild with `mise run engine:workspace build`. Configuration replaces the
 preset-owned GN arguments, preserves independent flags, and regenerates the same
 output directory. Source verification alone does not update GN arguments.
 The development configuration still omits PGO and ThinLTO. Performance evaluation
@@ -108,12 +108,12 @@ by its `pgoProfileFile` in the source (`chrome/build/mac-arm.pgo.txt` and
 build stopped, configure and build each architecture:
 
 ```sh
-mise run engine:configure -- --configuration performance --cpu arm64 \
+mise run engine:workspace configure --configuration performance --cpu arm64 \
   --sdk /path/to/MacOSX26.5.sdk --pgo-profile /path/to/pinned-arm64-profile.profdata
-mise run engine:build -- --output out/CrestBaseline --jobs 12 --min-free-gib 15
-mise run engine:configure -- --configuration performance --cpu x64 \
+mise run engine:workspace build --output out/CrestBaseline --jobs 12 --min-free-gib 15
+mise run engine:workspace configure --configuration performance --cpu x64 \
   --sdk /path/to/MacOSX26.5.sdk --pgo-profile /path/to/pinned-x64-profile.profdata
-mise run engine:build -- --output out/CrestBaseline-x64 --jobs 12 --min-free-gib 15
+mise run engine:workspace build --output out/CrestBaseline-x64 --jobs 12 --min-free-gib 15
 ```
 
 `engine/fork.py build` does this for every architecture, then merges the
@@ -175,7 +175,7 @@ the file and as it does. After a Chromium update refreshes the shared hashes,
 record the layers' again on that host from a freshly prepared tree:
 
 ```sh
-mise run engine:apply -- --record-layers
+mise run engine:workspace apply --record-layers
 ```
 
 `Patches/native-host.patch` selects that window implementation only when launched
@@ -184,7 +184,7 @@ restoration, and routes quit through the core. The default baseline remains stoc
 Validate the exact pinned inputs without changing the source:
 
 ```sh
-mise run engine:apply
+mise run engine:workspace apply
 ```
 
 After the baseline is validated and its build has stopped, add `--apply` to install
@@ -680,7 +680,7 @@ architecture:
 
 ```
 python .config/mise/publish/engine.py \
-  --source "$(mise run --quiet engine:source)" --ninja <chromium-tools>/bin/ninja
+  --source "$(mise run --quiet engine:workspace source)" --ninja <chromium-tools>/bin/ninja
 ```
 
 It refuses to publish unless the checkout holds this branch's patch output,
@@ -698,14 +698,14 @@ needs both. Publish it from the Windows build machine, from a performance build
 of `out/CrestBaseline`:
 
 ```
-mise run engine:prepare
-mise run engine:apply -- --apply
-mise run engine:configure -- --configuration performance
-mise run engine:build
+mise run engine:workspace prepare
+mise run engine:workspace apply --apply
+mise run engine:workspace configure --configuration performance
+mise run engine:workspace build
 python .config/mise/publish/engine.py --host win-x64 --source <source> --ninja <source>/third_party/ninja/ninja.exe
 ```
 
-where `<source>` is what `mise run engine:source` prints there. The
+where `<source>` is what `mise run engine:workspace source` prints there. The
 `Prepare Windows Chromium engine` workflow runs the same steps on the
 registered builder, which sets `CREST_CHROMIUM_WORKSPACE`, once the
 `CHROMIUM_WINDOWS_CI_ENABLED` variable is `true`. It builds and publishes a

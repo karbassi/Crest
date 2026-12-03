@@ -31,7 +31,7 @@ has the details.
 
 - Pull requests never change the version. `Config/Version.xcconfig` holds the
   release line's anchor version and changes only when a maintainer opens a
-  new line with `mise run version:set --release X.Y.Z`.
+  new line with `mise run version set --release X.Y.Z`.
 - Every commit on `main` takes its version from git: the anchor plus the
   commits on main's first-parent history since it, as
   `.config/mise/lib/crest_version.py` computes. Pull requests therefore merge in any
