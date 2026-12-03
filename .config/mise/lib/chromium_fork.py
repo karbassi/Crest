@@ -414,24 +414,9 @@ class Workspace:
             self.prepare()
         with timed(timings, "host"):
             self.apply_host()
-        # Each architecture builds in its own output of the one prepared source.
-        architectures = self.lock["architectures"]
         with timed(timings, "configure"):
-            for cpu, architecture in architectures.items():
-                profile = download_profile(self.root, architecture)
-                if performance_configuration_matches(self.source, self.lock, sdk, cpu):
-                    # Preserve equivalent absolute paths in an adopted build. Rewriting its
-                    # PGO path alone invalidates every compile command in Ninja.
-                    run(self.source / "buildtools/mac/gn", "gen", architecture["output"], "--fail-on-unused-args",
-                        cwd=self.source)
-                else:
-                    self.script("configure", "--source", self.source, "--configuration", "performance",
-                                "--cpu", cpu, "--sdk", sdk, "--pgo-profile", profile)
-                if not performance_configuration_matches(self.source, self.lock, sdk, cpu):
-                    raise ValueError(f"{architecture['output']}/args.gn contains unpinned overrides; review it before "
-                                     "building a published engine")
-                require_overlay_compiled(self.repo, self.source, ninja, architecture["output"])
-        for cpu, architecture in architectures.items():
+            self.configure(sdk, ninja)
+        for cpu, architecture in self.lock["architectures"].items():
             with timed(timings, f"compile-{cpu}"):
                 self.script("build", "--source", self.source, "--ninja", ninja,
                             "--jobs", jobs, "--min-free-gib", reserve, "--output", architecture["output"])
@@ -441,6 +426,24 @@ class Workspace:
         with timed(timings, "smoke"):
             smoke_engine(browser, self.root, self.lock, previous_engine(self.root, self.repo))
         return timings
+
+    def configure(self, sdk, ninja):
+        """Configure each architecture's performance build, in its own output of
+        the one prepared source, as a published engine requires."""
+        for cpu, architecture in self.lock["architectures"].items():
+            profile = download_profile(self.root, architecture)
+            if performance_configuration_matches(self.source, self.lock, sdk, cpu):
+                # Preserve equivalent absolute paths in an adopted build. Rewriting its
+                # PGO path alone invalidates every compile command in Ninja.
+                run(self.source / "buildtools/mac/gn", "gen", architecture["output"], "--fail-on-unused-args",
+                    cwd=self.source)
+            else:
+                self.script("configure", "--source", self.source, "--configuration", "performance",
+                            "--cpu", cpu, "--sdk", sdk, "--pgo-profile", profile)
+            if not performance_configuration_matches(self.source, self.lock, sdk, cpu):
+                raise ValueError(f"{architecture['output']}/args.gn contains unpinned overrides; review it before "
+                                 "building a published engine")
+            require_overlay_compiled(self.repo, self.source, ninja, architecture["output"])
 
     def advance(self, target, previous_archive):
         """Move this built tree in place to `target`'s release, rewriting only the files that release changes.
@@ -933,10 +936,11 @@ def published_engine(key, directory, repository):
     return browser
 
 
-def previous_engine(root, repo):
+def previous_engine(root, repo, repository=None):
     """The published engine whose profiles a new engine must open: the newest
-    stable release's, kept in the workspace. None when that is this engine."""
-    repository = os.environ.get("GITHUB_REPOSITORY") or chromium_artifact.REPOSITORY
+    stable release's of `repository` (default: the workflow's, else Crest's),
+    kept in the workspace. None when that is this engine."""
+    repository = repository or os.environ.get("GITHUB_REPOSITORY") or chromium_artifact.REPOSITORY
     key = stable_engine_key(repo, repository)
     if key == chromium_engine.engine_key(repo):
         return None

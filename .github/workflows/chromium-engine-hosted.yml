@@ -1,0 +1,181 @@
+name: Build Chromium engine on hosted runners
+
+# Builds the Mac engine on GitHub's standard hosted macOS runners, which cost
+# a public repository nothing, instead of the registered Mac. A job there may
+# run for six hours on three cores, so the build is a chain of jobs
+# (.config/mise/tasks/engine/hosted.py): one prepares the source, installs
+# Crest's host and configures both architectures; each architecture then
+# compiles on its own runners at the same time, each job carrying on where
+# the one before stopped (chromium-engine-hosted-chain.yml); the last job
+# merges the universal engine, smoke-tests it, and checks it as publishing
+# does. It publishes nothing unless asked to leave a draft candidate, which
+# merging the commit into main publishes as the engine, as a scheduled
+# update's is.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Where the checked engine goes
+        type: choice
+        options: [nowhere, draft candidate]
+        default: nowhere
+      force:
+        description: Build even when this commit's engine is published
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer run waits instead of cancelling one that is a day in.
+concurrency:
+  group: chromium-engine-hosted-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The build files name the workspace, so every job uses the same one.
+  CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
+  XCODE: /Applications/Xcode_26.5.app
+
+jobs:
+  inspect:
+    name: Find the published engine
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    outputs:
+      ready: ${{ steps.engine.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for this commit's engine
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .config/mise/tasks/engine/status.py
+
+  fetch:
+    name: Prepare and configure the source
+    needs: inspect
+    if: needs.inspect.outputs.ready != 'true' || inputs.force
+    runs-on: macos-26
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-engine-runner
+        with:
+          xcode: ${{ env.XCODE }}
+
+      - name: Prepare the source, install the host, configure every architecture
+        run: python .config/mise/tasks/engine/hosted.py fetch --xcode "$XCODE"
+
+      # Each output is configured but not yet compiled: the first job of each
+      # architecture's compile starts from it.
+      - name: Pack each architecture's output
+        run: |
+          for cpu in arm64 x64; do
+            python .config/mise/tasks/engine/hosted.py pack "$cpu" "$RUNNER_TEMP/engine-$cpu"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-arm64-00
+          path: ${{ runner.temp }}/engine-arm64/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-x64-00
+          path: ${{ runner.temp }}/engine-x64/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+      # The source never changes after this, so every later job only unpacks it.
+      - name: Pack the source
+        run: python .config/mise/tasks/engine/hosted.py pack source "$RUNNER_TEMP/engine-source"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-source
+          path: ${{ runner.temp }}/engine-source/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  arm64:
+    name: Compile arm64
+    needs: fetch
+    uses: ./.github/workflows/chromium-engine-hosted-chain.yml
+    with:
+      cpu: arm64
+      source_sha: ${{ github.sha }}
+
+  x64:
+    name: Compile x64
+    needs: fetch
+    uses: ./.github/workflows/chromium-engine-hosted-chain.yml
+    with:
+      cpu: x64
+      source_sha: ${{ github.sha }}
+
+  merge:
+    name: Merge and check the universal engine
+    needs: [arm64, x64]
+    runs-on: macos-26
+    timeout-minutes: 360
+    permissions:
+      # A draft candidate, only when asked for.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-engine-runner
+        with:
+          xcode: ${{ env.XCODE }}
+          rosetta: "true"
+
+      # One archive at a time, each part deleted once read, so the disk holds
+      # the source and both outputs but never their archives too.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-source
+          path: ${{ runner.temp }}/engine-source
+      - name: Unpack the source
+        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-source"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.arm64.outputs.artifact }}
+          path: ${{ runner.temp }}/engine-arm64
+      - name: Unpack the arm64 output
+        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-arm64"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.x64.outputs.artifact }}
+          path: ${{ runner.temp }}/engine-x64
+      - name: Unpack the x64 output
+        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-x64"
+
+      # The token reads the newest release's engine, whose profiles this one must open.
+      - name: Merge and smoke-test the universal engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .config/mise/tasks/engine/hosted.py merge
+
+      - name: Check the engine as publishing does
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          mode=--dry-run
+          if [[ "$UPLOAD" == "draft candidate" ]]; then mode=--candidate; fi
+          python .config/mise/publish/engine.py --source "$(python .config/mise/tasks/engine/hosted.py source)" \
+            --ninja "$(command -v ninja)" --repository "$GITHUB_REPOSITORY" "$mode"

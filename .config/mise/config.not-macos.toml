@@ -14,6 +14,7 @@ excludes = [
   ".config/mise/tasks/desktop/compare.py",
   ".config/mise/tasks/desktop/parity.sh",
   ".config/mise/tasks/engine/fork.py",
+  ".config/mise/tasks/engine/hosted.py",
   ".config/mise/tasks/engine/install-runner.py",
   ".config/mise/tasks/package/apple-core.py",
   ".config/mise/tasks/package/chromium-host.py",

@@ -1,0 +1,34 @@
+name: Prepare a hosted runner for the engine
+description: Puts Python and Ninja on PATH, keeps only the engine's Xcode, frees the disk Chromium needs and installs the Metal toolchain.
+
+inputs:
+  xcode:
+    description: The Xcode whose macOS SDK the engine's lock pins
+    required: true
+  rosetta:
+    description: Also install Rosetta, which the smoke test runs the x64 engine with
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-mise
+      with:
+        tools: python
+
+    - name: Put Ninja on PATH
+      shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/engine-tools"
+        "$RUNNER_TEMP/engine-tools/bin/python" -m pip install --quiet ninja==1.13.0
+        echo "$RUNNER_TEMP/engine-tools/bin" >> "$GITHUB_PATH"
+
+    - name: Keep one Xcode and free the disk
+      shell: bash
+      env:
+        XCODE: ${{ inputs.xcode }}
+        ROSETTA: ${{ inputs.rosetta }}
+      run: |
+        options=(--xcode "$XCODE")
+        if [[ "$ROSETTA" == true ]]; then options+=(--rosetta); fi
+        python .config/mise/tasks/engine/hosted.py runner "${options[@]}"
