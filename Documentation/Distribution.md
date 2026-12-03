@@ -34,7 +34,7 @@ release before signing.
 
 | Channel | Trigger | GitHub Release | Sparkle channel |
 | --- | --- | --- | --- |
-| Stable | Push an exact `v<marketing-version>` tag | `v<version>`, Latest, non-prerelease | Default |
+| Stable | Merge a PR that adds a write-up under `Documentation/ReleaseNotes/stable/`, then approve the `production-stable` environment; or push an exact `v<marketing-version>` tag | `v<version>`, Latest, non-prerelease | Default |
 | Nightly | Daily schedule or manual dispatch, only when the source commit changes | New `nightly-<version>-<date>-<build>-r<run>.<attempt>` prerelease | `nightly` |
 | Development | The push to `main` that merges a PR, or manual workflow dispatch | New `development-<version>-<date>-<build>-r<run>.<attempt>` prerelease | `development` |
 | Experimental | Manual dispatch of **Publish experimental macOS release** for a branch | New `experimental-<version>-<branch>-<date>-<build>-r<run>.<attempt>` prerelease | `experimental` |
@@ -50,19 +50,25 @@ accepts `prerelease:false`, `prerelease:true "Nightly builds"`, and
 descriptions.
 Only stable releases receive GitHub's Latest designation. Manual dispatch of
 **Publish macOS release** offers development and nightly; stable publication
-requires a tag push. Experimental builds test a branch before it reaches `main`.
+comes from a merged write-up or a tag push. Experimental builds test a branch
+before it reaches `main`.
 
 **Publish macOS release** also runs on pushes to `main`, and publishes
-Development when the pushed commit is the merge commit of a PR merged into
-`main`, including PRs from forks. Its first job looks the PR up from the
+when the pushed commit is the merge commit of a PR merged into `main`,
+including PRs from forks: Stable when that commit adds a write-up under
+`Documentation/ReleaseNotes/stable/`, Development otherwise. Its first job looks the PR up from the
 commit, or from the `(#N)` GitHub adds to a merge's subject when that lookup
 lags, tries again for a while when GitHub doesn't list a fresh merge yet, and
 requires the PR's merge commit to be the pushed commit. Only then does the run
 join the serialized publication queue and call `release-publish.yml`, which
 builds that merge commit with `main`'s own workflow and the existing
 `production` environment; it never checks out the PR's own code. When another
-PR has merged into `main` since, the run stands aside, because the newer
-merge's run publishes both. A direct push to `main`, including a commit made in
+PR has merged into `main` since, a Development run stands aside, because the
+newer merge's run publishes both. A Stable run never does, since its version
+is its own commit's, and it waits in a queue of its own,
+`crest-macos-release-stable`, where no later Development run can replace it;
+the two write different feeds, and a feed push that loses a race starts again
+from the `updates` branch as it is. A direct push to `main`, including a commit made in
 GitHub's web editor, publishes nothing and never joins the queue, so it cannot
 replace a publication waiting there. GitHub runs no push workflow for a commit
 whose message asks it to skip CI, such as `[skip ci]`, so a merge with such a
@@ -84,7 +90,9 @@ preflight stops a publication whose version isn't above everything the
 channel's appcast offers, unless the commit is the one the channel already
 publishes; an experimental build is compared only with its own branch's builds,
 which it may tie. A Stable tag must be `v` plus its commit's version, on a
-commit on main's first-parent history. The **App Store archive** workflow, and
+commit on main's first-parent history; a Stable release from a merge creates
+that tag itself, annotated, at its merge commit, and stops if the tag already
+names another commit. The **App Store archive** workflow, and
 Xcode Cloud until it is retired, computes the same version for the commit it
 archives. Local and Xcode builds show the anchor version with build `1`.
 
@@ -193,8 +201,10 @@ these steps:
 1. validate the exact source SHA through the checks of the reusable
    **Build Crest** workflow (the signing job builds the Mac product itself, so
    the workflow's app builds are skipped here) and find the Chromium engine for
-   its engine key, building it on the registered Mac when it is missing and
-   that builder is enabled. Signing waits for both;
+   its engine key, publishing a merged update's candidate engine or building
+   it on the registered Mac when it is missing and that builder is enabled.
+   Signing waits for both, and a Stable release also for a reviewer of the
+   `production-stable` environment;
 2. regenerate the project and check version metadata, product identity, and
    cache hygiene;
 3. import the Developer ID identity into a temporary keychain and install the
@@ -202,9 +212,10 @@ these steps:
 4. archive and export the WebKit composition as an arm64 Developer ID build.
    Xcode's export resolves Crest's production CloudKit, push, and keychain
    entitlements; the exported app only supplies them and is not published;
-5. download and checksum the Chromium engine, build the native core and Crest's
-   interface framework, and package them with the engine as `Crest.app`, signed
-   with hardened runtime and those entitlements;
+5. download and checksum the Chromium engine, build the native core, which
+   links only a content filter whose build-provenance attestation checks, and
+   Crest's interface framework, and package them with the engine as
+   `Crest.app`, signed with hardened runtime and those entitlements;
 6. verify the app's signature, bundle identifier, update channel, and build
    number;
 7. notarize and staple the app;
@@ -213,7 +224,17 @@ these steps:
    the disk image, checksum, and dSYM;
 10. sign the Sparkle appcast and its `-webkit` twin, advance only that channel's
     release-note cursor, and publish them in one `updates` branch commit after
-    the release assets exist.
+    the release assets exist;
+11. once `CREST_WINDOWS_RELEASES` is `true`, package, sign and attest Crest for
+    Windows from the same commit, with its Windows engine built on the Windows
+    builder when missing, add Setup to the same release, and sign it into the
+    channel's Windows feed: `appcast-development-windows.xml` for Development,
+    and `appcast-windows.xml`, which Stable and Nightly share. Development and
+    Nightly publish for Windows only when something Windows ships changed since
+    the build their feed offers; Stable always does;
+12. for Stable, upload the iPhone and iPad build of the same commit to App
+    Store Connect once a reviewer of the `app-store` environment approves (see
+    "App Store archives").
 
 If any signing, notarization, appcast, or branch-push step fails, neither the
 appcast nor its release-note cursor advances. An update therefore never points
@@ -257,27 +278,40 @@ The corresponding Sparkle public key is embedded in the macOS app. The
 Developer ID certificate and Sparkle key should be rotated deliberately, with
 the old signing path retained long enough to update installed copies safely.
 
+Two more environments gate what reaches people. Create both under Settings ›
+Environments with required reviewers, and limit their deployment refs to
+`main` and `v*` tags:
+
+| Environment | Gates | Holds |
+| --- | --- | --- |
+| `production-stable` | Every Stable release, after its source validates and its engine is published, before anything is signed | Nothing; the release job reads `production`'s secrets |
+| `app-store` | Every App Store Connect upload, after a Stable release and by hand | The App Store archive secrets below |
+
+The **Tag App Store release** workflow reads the three `APP_STORE_CONNECT_API_*`
+secrets at repository scope, with no environment, so its scheduled runs wait
+for no reviewer; the key needs only the Developer role to read versions.
+Windows publishing waits for the `CREST_WINDOWS_RELEASES` repository variable,
+and the Windows engine builder for `CHROMIUM_WINDOWS_CI_ENABLED`.
+
 ## Operator checklist
 
-Before publishing a stable tag:
+Before approving a Stable release in `production-stable`:
 
-1. confirm the commit's version (`python3 Scripts/crest_version.py --at <commit>`)
-   and that its write-up in `Documentation/ReleaseNotes` is named for it;
+1. confirm the release's summary names the version its merge commit got and
+   that the write-up it publishes is the one the pull request added;
 2. complete local app and release-script tests for the commit being published;
-3. confirm **Build Crest** passed on the intended `main` commit, the latest
+3. confirm **Build Crest** passed on the pull request, the latest
    **Refresh crestbrowser.com** run in Crest is green, and the latest
    **Deploy crestbrowser.com** run in `crest-browser/crestbrowser.com` is green.
-   The stable release will validate its exact source again;
-4. confirm the commit's Chromium engine is published:
-   `gh release view "$(python3 Scripts/control-plane/chromium_engine.py tag)"`;
-5. confirm all seven release secrets are available to the production job;
-6. create and push the exact version tag;
-7. inspect the workflow's signature, notarization, Gatekeeper, checksum, and
+   The Stable release has validated its exact source again before it asks;
+4. confirm all seven release secrets are available to the production job;
+5. approve; the release tags its commit `vX.Y.Z` when it publishes;
+6. inspect the workflow's signature, notarization, Gatekeeper, checksum, and
    attestation results. Distribution packaging stops the release if an engine
    helper is an unknown kind or is signed with the wrong entitlements, or if the
    signed package's engine can't load a page. That check runs the engine on its
    own, so it covers signing and the engine helpers, not Crest's interface;
-8. install the published disk image on a clean macOS account, load real pages
+7. install the published disk image on a clean macOS account, load real pages
    in both engines, and exercise both a manual update check and the normal
    relaunch path. For 0.7, cover an upgrade
    from the previous stable WebKit-only app and an existing Chromium build,
@@ -288,25 +322,25 @@ A new release line starts by setting its anchor with
 `CURRENT_PROJECT_VERSION` unchanged; the distribution workflows own build
 numbers.
 
-A Stable release is the commit that adds its write-up. On an up-to-date
-`main`, `python3 Scripts/crest_version.py next` gives the version that commit
-will have. Write the write-up as
-`Documentation/ReleaseNotes/<major>.<minor>/<version>.json` holding only
-`release`, refresh the public roadmap with `Scripts/render-roadmap.py --write`,
-and review the maintained
+A Stable release is the pull request that adds its write-up. Write it as
+`Documentation/ReleaseNotes/stable/<slug>.json` holding only `release`,
+refresh the public roadmap with `Scripts/render-roadmap.py --write`, and
+review the maintained
 [iPhone and iPad listing](https://github.com/crest-browser/crestbrowser.com/blob/main/marketing/AppStore/README.md)
-against the release's mobile capabilities. Commit the write-up and the release
-documentation together as one commit. Just before pushing it to `main`, fetch
-and check that `next` still names the file; if `main` moved, rename the file
-and amend. Wait for a **Build Crest** run on the pushed commit to pass, then
-create and push an annotated `vX.Y.Z` tag at that same commit. The preflight
-rejects a tag that isn't `v` plus its commit's version. A write-up pushed under
-the wrong name is fixed the same way: rename it to `next` in a new commit, push
-that, and tag it. Pushing the stable tag starts macOS publication. App Store
-build selection, submission, and release are separate steps in App Store
-Connect. When an App
-Store version goes live, push an annotated `ios-vX.Y.Z` tag at the commit it was
-built from; the product site then lists it under App Store.
+against the release's mobile capabilities, all in one pull request. The
+write-up takes the version of the commit that merges it, as fragments do, so
+it never needs renaming when `main` moves. Merging it starts Stable
+publication of that merge commit: the release validates the commit, waits for
+a reviewer of `production-stable`, then signs, notarizes, tags the commit
+`vX.Y.Z` and publishes, and uploads the iPhone and iPad build of the same
+commit to App Store Connect once a reviewer of `app-store` approves. A
+maintainer can still publish Stable by pushing an annotated `vX.Y.Z` tag at a
+commit on `main`; the preflight rejects a tag that isn't `v` plus its commit's
+version. Submitting the App Store build for review and releasing it stay steps
+in App Store Connect. When Apple releases a version, the **Tag App Store
+release** workflow pushes an annotated `ios-vX.Y.Z` tag at the commit that
+carries it within a few hours; the product site then lists it under App
+Store.
 
 Nightly, development, and experimental builds use the same signing,
 notarization, and verification gates as a stable build. Each prerelease retains
@@ -318,13 +352,13 @@ existing user choice remains authoritative.
 
 ## App Store archives
 
-The **App Store archive** workflow (`.github/workflows/app-store.yml`) builds the iPhone and iPad app for App Store Connect. It replaces the manual Xcode Cloud workflow and keeps its guards. A maintainer starts it by hand from `main` or a tag and picks `ios`, `macos` or `both`. It refuses any other repository, ref or Xcode: the commit must be on main's first-parent history (`crest_version.py --on-main`), and Xcode must be at least the `xcodeVersion` that `project.yml` pins and either a release build or a release candidate Apple accepts for submission (`Scripts/app-store-archive.py xcode`).
+The **App Store archive** workflow (`.github/workflows/app-store.yml`) builds the iPhone and iPad app for App Store Connect. It replaces the manual Xcode Cloud workflow and keeps its guards. Every Stable release calls it for its commit once the Mac app is published, archiving and uploading `ios`. A maintainer can also start it by hand from `main` or a tag and pick `ios`, `macos` or `both`. It refuses any other repository, ref or Xcode: the commit must be on main's first-parent history (`crest_version.py --on-main`), and Xcode must be at least the `xcodeVersion` that `project.yml` pins and either a release build or a release candidate Apple accepts for submission (`Scripts/app-store-archive.py xcode`).
 
 The `ios` job generates the project with `prepare-apple-build` and archives `CrestMobile`. It passes the commit's version and the build number to `xcodebuild` as command-line settings, so the archive gets them without any tracked file changing. Before exporting, it checks that the archived app is `com.pauldavis.crest` with exactly that version and build (`Scripts/app-store-archive.py archive`). It then exports with `method` `app-store-connect` and `destination` `upload`, keeping the archive's version and build, and uploads to App Store Connect, where the build reaches TestFlight. With `upload` turned off it exports the build without uploading it. Signing is automatic and goes through the App Store Connect API key. The archive is signed with the imported Apple Development identity, and the export with the team's cloud-managed Apple Distribution certificate. Xcode fetches the App Store profiles for the app and its share extension itself, so no profile is stored as a secret. Only App Store and development profiles carry Crest's Default Web Browser entitlement, so the workflow never exports for ad hoc distribution.
 
 The `macos` job archives the `Crest` scheme unsigned and runs the same version check. It uploads nothing, because the Mac app ships only through Developer ID.
 
-The build number is `CREST_APP_STORE_BUILD_OFFSET` plus the workflow's run number. App Store Connect accepts only a build number above every build already uploaded for a version, and Xcode Cloud has already uploaded builds numbered up to its last `CI_BUILD_NUMBER`, so the offset keeps this workflow's numbers above that one. Every run, including one that fails, uses up its number. A rerun uses the same number again, so rerun only an attempt that uploaded nothing.
+The build number is `CREST_APP_STORE_BUILD_OFFSET` plus the workflow's run number, or, when a Stable release calls it, plus that release's Mac build number, which only rises and starts above any run number a manual run reaches. App Store Connect accepts only a build number above every build already uploaded for a version, and Xcode Cloud has already uploaded builds numbered up to its last `CI_BUILD_NUMBER`, so the offset keeps this workflow's numbers above that one. Every run, including one that fails, uses up its number. A rerun uses the same number again, so rerun only an attempt that uploaded nothing. A manual run for a Stable release's commit gets a lower number than the release's own upload, so App Store Connect refuses it for that version.
 
 The archive job runs in the `app-store` environment and reads these secrets and the variable:
 
@@ -337,7 +371,7 @@ The archive job runs in the `app-store` environment and reads these secrets and 
 | `APPLE_DEVELOPMENT_P12_PASSWORD` | secret | The password that `.p12` was exported with. |
 | `CREST_APP_STORE_BUILD_OFFSET` | variable | A whole number at least as high as the last Xcode Cloud build number, which App Store Connect shows under TestFlight and Xcode Cloud under Builds. Set it under the repository's Actions variables. |
 
-The API key names match the production release's. Secrets set on the `app-store` environment take precedence over repository secrets with the same names, so an Admin key can stay scoped to this environment. Create the environment under Settings › Environments and limit its deployment refs to `main` and tags.
+The API key names match the production release's. Secrets set on the `app-store` environment take precedence over repository secrets with the same names, so an Admin key can stay scoped to this environment. Create the environment under Settings › Environments with required reviewers, who approve every upload, and limit its deployment refs to `main` and tags.
 
 Before the first upload:
 
@@ -376,7 +410,8 @@ immediately replacing a local iteration without outranking the next published
 Sparkle build. Set `CREST_LOCAL_BUILD_NUMBER` only when a specific local bundle
 version is needed.
 
-Merging a PR into `main` automatically starts development publication. Direct
+Merging a PR into `main` automatically starts development publication, or
+Stable publication when the PR adds a write-up. Direct
 pushes to `main` do not publish or advance an appcast. To publish a separately
 validated branch, dispatch **Publish macOS release** with the `development`
 channel from that branch.

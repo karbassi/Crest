@@ -8,7 +8,8 @@ Each pull request adds its notes as a fragment in
 [`changes`](Documentation/ReleaseNotes/changes), and they belong to the version
 of the commit that merged it. Versions from before then have a file each, in a
 folder for each release line. A version published as Stable carries its
-write-up in its own file, such as
+write-up in its own file: in `Documentation/ReleaseNotes/stable` from now on, taking the version of the commit that added it, and named for
+its version before then, such as
 [`0.10/0.10.24.json`](Documentation/ReleaseNotes/0.10/0.10.24.json).
 
 Crest uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases

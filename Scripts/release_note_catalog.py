@@ -14,24 +14,29 @@ A fragment's entries belong to the version of the commit that adds it to main,
 which `crest_version.py` computes from git, so pull requests merge in any order.
 A pull request with several fixes lists one entry for each in its fragment.
 
+A Stable release is the pull request that adds its curated write-up,
+`stable/<slug>.json`, holding only `release`:
+
+    { "release": { "summary": "...", "added": ["..."], "fixed": ["..."] } }
+
+Like a fragment's entries, the write-up belongs to the version of the commit
+that adds it to main, and the release workflow publishes that commit as
+Stable, so it never needs renaming when main moves. A pull request adds at
+most one.
+
 `<major>.<minor>/<version>.json` files are history: the entries of the versions
-from before versions came from git, and `release`, the curated write-up of a
-version published as Stable:
-
-    { "release": { "summary": "...", "added": ["..."], "fixed": ["..."] }, "entries": [...] }
-
-A Stable release from now on adds its write-up as a version file holding only
-`release`, named for the version of the commit that adds it
-(`crest_version.py next`).
+from before versions came from git, and the write-ups of Stable versions
+published before write-ups took their version from git.
 
 An entry's ID, category, message and platforms never change once it is on main,
-and it never moves or goes away. Write-ups may be written and edited at any
-time. Leaving out `platforms` means the change reaches every platform, the
-desktop shell for Windows and Linux included; a change only the Apple apps
-receive lists `mac`, `ios` or both.
+and it never moves or goes away. Write-ups may be edited at any time. Leaving
+out `platforms` means the change reaches every platform, the desktop shell for
+Windows and Linux included; a change only the Apple apps receive lists `mac`,
+`ios` or both.
 
     release_note_catalog.py                       check the notes in the working tree
     release_note_catalog.py --pull-request BASE   check what HEAD changes since its merge base with BASE
+    release_note_catalog.py --added-write-up REF  print the write-up REF adds to its first parent, if any
 """
 
 from __future__ import annotations
@@ -58,6 +63,10 @@ from crest_version import (  # noqa: E402
 CATALOG_DIRECTORY = "Documentation/ReleaseNotes"
 # Fragments live here, relative to the catalog directory.
 FRAGMENT_DIRECTORY = "changes"
+# Stable write-ups that take their version from git live here.
+WRITE_UP_DIRECTORY = "stable"
+# Every folder whose files take the version of the commit that adds them.
+GIT_VERSIONED_DIRECTORIES = (FRAGMENT_DIRECTORY, WRITE_UP_DIRECTORY)
 # The single catalog file the version files replaced; read only to compare a
 # commit against a parent that still has it.
 LEGACY_CATALOG_PATH = "Documentation/ReleaseNotes.json"
@@ -133,18 +142,23 @@ class ReleaseWriteUp:
 
 @dataclass(frozen=True)
 class NotesFile:
-    """One file of the catalog: a version's file or a fragment."""
+    """One file of the catalog: a version's file, a fragment or a Stable write-up."""
 
     # Relative to the catalog directory.
     path: str
-    # The version a version file is named for; None for a fragment.
+    # The version a version file is named for; None for a file whose version comes from git.
     named_version: Optional[Version]
     entries: tuple[ReleaseNoteEntry, ...]
     write_up: Optional[ReleaseWriteUp]
 
     @property
     def is_fragment(self) -> bool:
+        """Whether the file takes the version of the commit that adds it."""
         return self.named_version is None
+
+    @property
+    def is_stable_write_up(self) -> bool:
+        return self.path.startswith(f"{WRITE_UP_DIRECTORY}/")
 
 
 @dataclass(frozen=True)
@@ -283,15 +297,16 @@ def named_version(relative_path: str) -> Optional[Version]:
     """The version a version file is named for, or None for a fragment, checking where each lives."""
     source = f"{CATALOG_DIRECTORY}/{relative_path}"
     parts = relative_path.split("/")
-    if parts[0] == FRAGMENT_DIRECTORY:
+    if parts[0] in GIT_VERSIONED_DIRECTORIES:
         if len(parts) != 2 or not parts[1].endswith(".json") or not ENTRY_ID.fullmatch(parts[1][: -len(".json")]):
             raise CatalogValidationError(
-                f"{source}: fragments live at {FRAGMENT_DIRECTORY}/<kebab-case-slug>.json"
+                f"{source}: these notes live at {parts[0]}/<kebab-case-slug>.json"
             )
         return None
     if len(parts) != 2 or not parts[1].endswith(".json"):
         raise CatalogValidationError(
-            f"{source}: notes live at <major>.<minor>/<version>.json or {FRAGMENT_DIRECTORY}/<slug>.json"
+            f"{source}: notes live at <major>.<minor>/<version>.json, {FRAGMENT_DIRECTORY}/<slug>.json "
+            f"or {WRITE_UP_DIRECTORY}/<slug>.json"
         )
     try:
         version = Version.parse(parts[1][: -len(".json")])
@@ -309,9 +324,13 @@ def notes_file(relative_path: str, contents: str) -> NotesFile:
         document = json.loads(contents, object_pairs_hook=unique_json_object)
     except (json.JSONDecodeError, CatalogValidationError) as error:
         raise CatalogValidationError(f"{source}: {error}") from error
-    allowed = {"entries"} if version is None else {"entries", "release"}
+    if relative_path.startswith(f"{WRITE_UP_DIRECTORY}/"):
+        allowed, expected = {"release"}, "only a release write-up"
+    elif version is None:
+        allowed, expected = {"entries"}, "entries"
+    else:
+        allowed, expected = {"entries", "release"}, "entries, a release write-up, or both"
     if not isinstance(document, dict) or not document or not set(document) <= allowed:
-        expected = "entries" if version is None else "entries, a release write-up, or both"
         raise CatalogValidationError(f"{source}: must hold {expected}")
     raw_entries = document.get("entries", [])
     if not isinstance(raw_entries, list):
@@ -374,7 +393,12 @@ def assemble(
     versions = []
     for version in sorted(grouped):
         version_files = grouped[version]
-        write_ups = [file.write_up for file in version_files if file.write_up is not None]
+        written = [file for file in version_files if file.write_up is not None]
+        if len(written) > 1:
+            raise CatalogValidationError(
+                f"version {version} has more than one write-up: {', '.join(file.path for file in written)}"
+            )
+        write_ups = [file.write_up for file in written]
         entries = tuple(
             replace(entry, version=version)
             for file in version_files
@@ -385,7 +409,7 @@ def assemble(
 
 
 def has_fragments(documents: list[tuple[str, str]]) -> bool:
-    return any(path.startswith(f"{FRAGMENT_DIRECTORY}/") for path, _ in documents)
+    return any(path.split("/")[0] in GIT_VERSIONED_DIRECTORIES for path, _ in documents)
 
 
 # MARK: - Git
@@ -460,7 +484,7 @@ def fragment_versions(repository_root: pathlib.Path, ref: str) -> FragmentVersio
         "--format=%x00%H",
         placement.commit.sha,
         "--",
-        f"{CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/",
+        *(f"{CATALOG_DIRECTORY}/{directory}/" for directory in GIT_VERSIONED_DIRECTORIES),
     )
     if log.returncode != 0:
         raise CatalogValidationError(f"cannot read the fragments' history: {log.stderr.strip()}")
@@ -587,6 +611,22 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
             f"release-note entries on main never change, move or go away: {', '.join(changed_entries)}"
         )
 
+    new_files = [path for path in after_files if path not in before_files]
+    new_version_files = [
+        path for path in new_files
+        if not after_files[path].is_fragment and after_files[path].write_up is not None and not after_files[path].entries
+    ]
+    if new_version_files:
+        raise CatalogValidationError(
+            f"version files are history; a Stable write-up goes in {CATALOG_DIRECTORY}/{WRITE_UP_DIRECTORY}/<slug>.json "
+            f"and takes the version of the commit that merges it: {', '.join(new_version_files)}"
+        )
+    new_write_ups = [path for path in new_files if after_files[path].is_stable_write_up]
+    if len(new_write_ups) > 1:
+        raise CatalogValidationError(
+            f"a pull request publishes one Stable release, so it adds one write-up: {', '.join(new_write_ups)}"
+        )
+
     added: list[str] = []
     misplaced: list[str] = []
     for path, file in after_files.items():
@@ -609,6 +649,38 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
             + f"); add a fragment, {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json, with its entries"
         )
     return tuple(added)
+
+
+def added_write_up(repository_root: pathlib.Path, ref: str) -> Optional[str]:
+    """The Stable write-up `ref` adds to its first parent, relative to the
+    catalog directory; None when it adds none. It reads only `ref` and its
+    parent, so a checkout two commits deep answers it.
+
+    The release workflow publishes a merge commit that adds one as Stable.
+    """
+    parent = git(repository_root, "rev-parse", "--verify", "--quiet", f"{ref}^1")
+    if parent.returncode != 0:
+        return None
+    diff = git(
+        repository_root,
+        "diff",
+        "--no-renames",
+        "--diff-filter=A",
+        "--name-only",
+        parent.stdout.strip(),
+        ref,
+        "--",
+        f"{CATALOG_DIRECTORY}/{WRITE_UP_DIRECTORY}/",
+    )
+    if diff.returncode != 0:
+        raise CatalogValidationError(f"cannot compare {ref} with its first parent: {diff.stderr.strip()}")
+    prefix = f"{CATALOG_DIRECTORY}/"
+    added = [path[len(prefix) :] for path in diff.stdout.splitlines()]
+    if not added:
+        return None
+    if len(added) > 1:
+        raise CatalogValidationError(f"{ref} adds more than one Stable write-up: {', '.join(added)}")
+    return added[0]
 
 
 # MARK: - Writing
@@ -656,12 +728,20 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--repository-root", type=pathlib.Path, default=pathlib.Path.cwd())
     parser.add_argument("--pull-request", metavar="BASE", help="check what HEAD changes since its merge base with BASE")
     parser.add_argument("--head", default="HEAD", help="the pull request's commit (default HEAD)")
+    parser.add_argument(
+        "--added-write-up", metavar="REF", help="print the Stable write-up REF adds to its first parent, if any"
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     arguments = parse_arguments()
     try:
+        if arguments.added_write_up:
+            path = added_write_up(arguments.repository_root, arguments.added_write_up)
+            if path is not None:
+                print(f"{CATALOG_DIRECTORY}/{path}")
+            return 0
         if arguments.pull_request:
             added = validate_pull_request(arguments.repository_root, arguments.pull_request, arguments.head)
             if added:

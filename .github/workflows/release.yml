@@ -2,12 +2,15 @@ name: Publish macOS release
 
 on:
   push:
+    # A maintainer can still publish Stable by pushing a version's tag.
     tags:
       - "v*.*.*"
-    # A push to main publishes Development only when the pushed commit is the
-    # merge commit of a pull request merged into main, and builds that commit
-    # with main's own workflow, never the pull request's code. GitHub blocks
-    # pull_request_target in public repositories, so the release never uses it.
+    # A push to main publishes only when the pushed commit is the merge commit
+    # of a pull request merged into main, and builds that commit with main's
+    # own workflow, never the pull request's code: Stable when the pull request
+    # adds a write-up under Documentation/ReleaseNotes/stable/, otherwise
+    # Development. GitHub blocks pull_request_target in public repositories,
+    # so the release never uses it.
     branches: [main]
   schedule:
     - cron: "15 8 * * *"
@@ -37,13 +40,33 @@ jobs:
       pull-requests: read
     outputs:
       pull_request: ${{ steps.merge.outputs.pull_request }}
+      stable: ${{ steps.write-up.outputs.stable }}
     steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Look for a Stable write-up
+        id: write-up
+        shell: bash
+        run: |
+          set -euo pipefail
+          write_up="$(python3 Scripts/release_note_catalog.py --added-write-up HEAD)"
+          if [[ -n "$write_up" ]]; then
+            printf 'stable=true\n' >> "$GITHUB_OUTPUT"
+            printf '%s adds %s, so it publishes Stable.\n' "${GITHUB_SHA:0:7}" "$write_up" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'stable=false\n' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Find the pull request this push merged
         id: merge
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          STABLE: ${{ steps.write-up.outputs.stable }}
         run: |
           set -euo pipefail
 
@@ -111,9 +134,10 @@ jobs:
           # Runs join the queue as their lookups finish, not in merge order. A
           # pull request merged into main after this one has its own run, which
           # publishes both, so this run stands aside instead of replacing it.
+          # A Stable release is this commit's version alone, so it never does.
           pull_request=""
           newer=""
-          if [[ -n "$merge" ]]; then
+          if [[ -n "$merge" && "${STABLE:-}" != true ]]; then
             read -r pull_request merged_at <<< "$merge"
             recent="$RUNNER_TEMP/crest-recent-pull-requests.json"
             retry_github fetch_pull_requests \
@@ -125,9 +149,14 @@ jobs:
             )"
           fi
 
+          if [[ -n "$merge" && -z "$pull_request" ]]; then
+            read -r pull_request merged_at <<< "$merge"
+          fi
           if [[ -n "$newer" ]]; then
             message="#${newer} merged into main after #${pull_request}, so its run publishes both."
             pull_request=""
+          elif [[ -n "$pull_request" && "${STABLE:-}" == true ]]; then
+            message="Stable publishes ${GITHUB_SHA:0:7}, the merge commit of #${pull_request}, once approved."
           elif [[ -n "$pull_request" ]]; then
             message="Development publishes ${GITHUB_SHA:0:7}, the merge commit of #${pull_request}."
           else
@@ -142,13 +171,17 @@ jobs:
     needs: merge
     # Only a run that publishes joins the queue, so a direct push to main,
     # including a commit made in GitHub's web editor, can never replace a
-    # publication waiting there.
+    # publication waiting there. Stable waits in a queue of its own: a queue
+    # holds one waiting run and a newer one replaces it, which a later
+    # Development build may do to another Development build but never to a
+    # Stable release, whose version is its own commit's. The two write
+    # different feeds, and publish-feeds retries a push the other raced.
     if: >-
       !cancelled() &&
       (needs.merge.result == 'skipped' ||
       (needs.merge.result == 'success' && needs.merge.outputs.pull_request != ''))
     concurrency:
-      group: crest-macos-release
+      group: ${{ (github.ref_type == 'tag' || needs.merge.outputs.stable == 'true') && 'crest-macos-release-stable' || 'crest-macos-release' }}
       cancel-in-progress: false
     permissions:
       contents: write
@@ -159,4 +192,4 @@ jobs:
     uses: ./.github/workflows/release-publish.yml
     secrets: inherit
     with:
-      channel: ${{ inputs.channel }}
+      channel: ${{ needs.merge.outputs.stable == 'true' && 'stable' || inputs.channel }}

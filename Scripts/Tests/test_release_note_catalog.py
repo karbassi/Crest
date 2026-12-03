@@ -7,6 +7,7 @@ import json
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -119,6 +120,10 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
             ),
             "fragment with a write-up": lambda: self.write_document(
                 "changes/a-fix.json", {"release": {"summary": "A summary."}, "entries": []}
+            ),
+            "Stable write-up with entries": lambda: self.write_document(
+                "stable/next.json",
+                {"release": {"summary": "A summary."}, "entries": [self.entry("a-fix", "fixed", "Describe a fix")]},
             ),
             "fragment without entries": lambda: self.write_fragment("a-fix", []),
             "fragment slug": lambda: self.write_fragment("A Fix", [self.entry("a-fix", "fixed", "Describe a fix")]),
@@ -243,9 +248,46 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
                 [self.entry("existing-change", "fixed", "Keep existing behavior reliable")],
                 release={"summary": "Crest 0.1.1 keeps things reliable.", "fixed": ["Existing behavior is reliable."]},
             )
-            self.write_version_notes("0.1.3", [], release={"summary": "Crest 0.1.3 keeps downloads reliable."})
+            self.write_document("stable/reliable-downloads.json", {"release": {"summary": "Crest keeps downloads reliable."}})
             result = self.check_pull_request()
             self.assertEqual(result.returncode, 0, result.stderr)
+
+        with self.subTest("a write-up named for a version"):
+            self.start_pull_request()
+            self.write_version_notes("0.1.3", [], release={"summary": "Crest 0.1.3 keeps downloads reliable."})
+            result = self.check_pull_request()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("a Stable write-up goes in", result.stderr)
+
+        with self.subTest("two write-ups"):
+            self.start_pull_request()
+            self.write_document("stable/one.json", {"release": {"summary": "One."}})
+            self.write_document("stable/two.json", {"release": {"summary": "Two."}})
+            result = self.check_pull_request()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("adds one write-up", result.stderr)
+
+    def test_a_merged_write_up_marks_its_commit_as_stable(self) -> None:
+        """The release workflow publishes the merge commit that adds a write-up as Stable, at that commit's version."""
+        self.write_fragment("merged-fix", [self.entry("merged-fix", "fixed", "Keep downloads reliable")])
+        self.git("add", ".")
+        self.git("commit", "-m", "merged pull request")
+        self.assertEqual(self.run_catalog_check("--added-write-up", "HEAD").stdout, "")
+
+        self.write_document("stable/reliable-downloads.json", {"release": {"summary": "Crest keeps downloads reliable."}})
+        self.git("add", ".")
+        self.git("commit", "-m", "release")
+        added = self.run_catalog_check("--added-write-up", "HEAD")
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.assertEqual(added.stdout.strip(), "Documentation/ReleaseNotes/stable/reliable-downloads.json")
+
+        sys.path.insert(0, str(REPOSITORY_ROOT / "Scripts"))
+        import release_note_catalog
+
+        catalog = release_note_catalog.read_catalog_at(self.repository, "HEAD")
+        newest = catalog.newest
+        self.assertEqual(str(newest.version), "0.1.3")
+        self.assertEqual(newest.write_up.summary, "Crest keeps downloads reliable.")
 
 
 if __name__ == "__main__":
