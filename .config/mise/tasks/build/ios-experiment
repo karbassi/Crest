@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #MISE description="macOS: build the iOS core experiment"
 #USAGE arg "<app>" help="The absolute path of a new iOS Simulator CrestNativeCore.app to build"
 set -euo pipefail
