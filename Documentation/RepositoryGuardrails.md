@@ -89,7 +89,7 @@ python3 Scripts/release_note_catalog.py --pull-request origin/main
 python3 Scripts/release_note_catalog.py
 ```
 
-`Scripts/convert-version-bump.py` turns a branch made under the earlier
+`mise run version:convert-bump` turns a branch made under the earlier
 per-version rules, with its version bump and entries in version files, into
 one fragment.
 

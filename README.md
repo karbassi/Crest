@@ -197,9 +197,9 @@ publication, and verification contracts.
 ## Validate a change
 
 ```bash
-python3 Scripts/check-repository.py identity
+mise run lint:repository identity
 mise run validate
-python3 Scripts/check-repository.py cache-hygiene
+mise run lint:repository cache-hygiene
 ```
 
 Run the relevant behavioral tests and repository checks. Review visual, layout, and static-copy changes in the real app, Simulator, or browser.

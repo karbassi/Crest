@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Render the managed section of Documentation/ROADMAP.md from the roadmap GitHub issues (needs gh)"
+#USAGE flag "--write" help="Update the roadmap in place"
+#USAGE flag "--check" help="Fail when the roadmap is stale"
+#USAGE flag "--input <path>" help="Read a saved JSON snapshot instead of GitHub"
 """Render the managed section of Documentation/ROADMAP.md from GitHub issues."""
 
 from __future__ import annotations
@@ -11,11 +15,11 @@ import subprocess
 import sys
 from typing import Any, Optional
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "control-plane"))
+# This file is .config/mise/tasks/roadmap.py.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPOSITORY_ROOT / "Scripts" / "control-plane"))
 from repository import REPOSITORY  # noqa: E402
 
-
-REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ROADMAP = REPOSITORY_ROOT / "Documentation" / "ROADMAP.md"
 START_MARKER = "<!-- crest-roadmap-sync:start -->"
 END_MARKER = "<!-- crest-roadmap-sync:end -->"

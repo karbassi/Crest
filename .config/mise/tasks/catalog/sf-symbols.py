@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Refresh the SF Symbol name catalog from an SFSafeSymbols commit, for example `mise run catalog:sf-symbols --revision <sha>`"
+#USAGE flag "--revision <sha>" required=#true help="The 40-character SFSafeSymbols commit to read"
 """Refresh the name-only SF catalog from an explicit SFSafeSymbols revision.
 
-Usage: python3 Scripts/update-sf-symbol-catalog.py --revision <40-character commit SHA>
+Usage: mise run catalog:sf-symbols --revision <40-character commit SHA>
 The picker draws Apple's system artwork; no SF Symbol images are redistributed.
 """
 import argparse
@@ -16,7 +18,8 @@ args = parser.parse_args()
 if not re.fullmatch(r"[0-9a-f]{40}", args.revision):
     parser.error("Use an immutable, 40-character commit SHA.")
 
-root = Path(__file__).resolve().parents[1]
+# This file is .config/mise/tasks/catalog/sf-symbols.py.
+root = Path(__file__).resolve().parents[4]
 base = f"https://raw.githubusercontent.com/SFSafeSymbols/SFSafeSymbols/{args.revision}/"
 source = base + "SymbolsGenerator/Sources/SymbolsGenerator/Resources/symbol_names.txt"
 with urllib.request.urlopen(source, timeout=30) as response:

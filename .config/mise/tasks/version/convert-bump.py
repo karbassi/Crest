@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Turn an older branch's version bump and per-version release notes into one release-note fragment"
+#USAGE flag "--base <ref>" default="origin/main" help="The branch the pull request merges into"
+#USAGE flag "--slug <slug>" help="The fragment's name (default the branch's first entry ID)"
+#USAGE flag "--repository-root <path>" help="The branch's checkout (default the current directory)"
 """Turn a branch's version bump and per-version entries into one release-note fragment.
 
 Branches made before versions came from git bump `Config/Version.xcconfig` and
@@ -26,7 +30,9 @@ import pathlib
 import subprocess
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+# This file is .config/mise/tasks/version/convert-bump.py; the release-note
+# modules it uses live in Scripts.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "Scripts"))
 from crest_version import VERSION_FILE_PATH  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     CATALOG_DIRECTORY,

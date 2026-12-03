@@ -1,11 +1,13 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Check that the scripts Xcode, MSBuild and Xcode Cloud run stay compatible with Python 3.9"
+#MISE tools={ python = "3.9.25" }
 """Keep the scripts a build runs itself compatible with Python 3.9.
 
 Xcode build phases, MSBuild and Xcode Cloud run these under the system
 Python 3.9 that ships with Xcode, so they cannot use newer syntax or standard
 library additions. Each file is parsed with Python 3.9's grammar and scanned
-for standard library APIs added after 3.9. With `--import`, run under a real
-Python 3.9 (`mise run lint:python39`), each file is also imported, which
+for standard library APIs added after 3.9. Run under a real Python 3.9, as
+`mise run lint:python39` runs it, each file is also imported, which
 compiles it and runs its module-level code, such as decorators and
 annotations, on that interpreter. The rest of the tooling needs Python 3.11 or
 newer and is not checked here.
@@ -21,7 +23,8 @@ import sys
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+# This file is .config/mise/tasks/lint/python39.py.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
 # The scripts a build runs, as repository paths: Xcode's build phases
 # (project.yml), MSBuild's targets (CrestCore), Xcode Cloud (ci_scripts) and
@@ -308,6 +311,9 @@ def main() -> int:
         help="Also import each script; run it under Python 3.9 itself (`mise run lint:python39`).",
     )
     arguments = parser.parse_args()
+    # The task runs under Python 3.9 itself, where importing is the point.
+    if sys.version_info[:2] == TARGET:
+        arguments.import_modules = True
 
     if arguments.import_modules and sys.version_info[:2] != TARGET:
         print(f"error: --import needs Python 3.9, not {python_version()}", file=sys.stderr)

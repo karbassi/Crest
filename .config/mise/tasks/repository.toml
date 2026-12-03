@@ -1,4 +1,5 @@
-# Repository checks and maintenance tools.
+# Repository checks and maintenance tools. The roadmap, catalog, Python 3.9,
+# repository and release-note conversion tasks are files beside this one.
 
 # Checks --------------------------------------------------------------------
 
@@ -14,12 +15,6 @@ run = "python Scripts/check-architecture.py"
 description = "Reject private assistant state, machine state and signing material in the Git index"
 run = "python Scripts/check-public-source.py"
 
-["lint:python39"]
-description = "Check that the scripts Xcode, MSBuild and Xcode Cloud run stay compatible with Python 3.9"
-# Those builds run the system Python 3.9 that ships with Xcode.
-tools = { python = "3.9.25" }
-run = "python Scripts/check-python-compat.py --import"
-
 ["audit:licenses"]
 description = "Check the declared third-party dependencies and their licenses"
 run = "python Scripts/audit-licenses.py"
@@ -29,30 +24,7 @@ description = "Check that the branch keeps the version and adds its release note
 usage = 'flag "--base <ref>" default="origin/main" help="The branch the pull request merges into"'
 run = "python Scripts/release_note_catalog.py --pull-request {{ usage.base }}"
 
-# Roadmap -------------------------------------------------------------------
-
-["roadmap:render"]
-description = "Rewrite the managed section of Documentation/ROADMAP.md from the roadmap GitHub issues (needs gh)"
-run = "python Scripts/render-roadmap.py --write"
-
-["roadmap:check"]
-description = "Fail when Documentation/ROADMAP.md differs from the roadmap GitHub issues (needs gh)"
-run = "python Scripts/render-roadmap.py --check"
-
 # Catalogs ------------------------------------------------------------------
-
-["catalog:sf-symbols"]
-description = "Refresh the SF Symbol name catalog from an SFSafeSymbols commit, for example `mise run catalog:sf-symbols <sha>`"
-usage = 'arg "<revision>" help="The 40-character SFSafeSymbols commit to read"'
-run = "python Scripts/update-sf-symbol-catalog.py --revision {{ usage.revision }}"
-
-["catalog:emoji"]
-description = "Regenerate the emoji picker catalog from Unicode's emoji-test.txt; `--check` fails when it is stale"
-usage = '''
-flag "--check" help="Fail when the catalog differs instead of rewriting it"
-flag "--unicode-version <version>" help="The Unicode Emoji version to read (default the script's)"
-'''
-run = "python Scripts/generate-emoji-catalog.py {% if usage.check %}--check{% endif %} {% if usage.unicode_version %}--unicode-version {{ usage.unicode_version }}{% endif %}"
 
 ["catalog:ublock-resources"]
 description = "Maintainers: build the content filter's scriptlet resources from uBlock Origin and check them against their lock (needs Node)"

@@ -292,7 +292,7 @@ A Stable release is the commit that adds its write-up. On an up-to-date
 `main`, `python3 Scripts/crest_version.py next` gives the version that commit
 will have. Write the write-up as
 `Documentation/ReleaseNotes/<major>.<minor>/<version>.json` holding only
-`release`, refresh the public roadmap with `Scripts/render-roadmap.py --write`,
+`release`, refresh the public roadmap with `mise run roadmap --write`,
 and review the maintained
 [iPhone and iPad listing](https://github.com/crest-browser/crestbrowser.com/blob/main/marketing/AppStore/README.md)
 against the release's mobile capabilities. Commit the write-up and the release
@@ -347,7 +347,7 @@ Before the first upload:
 4. dispatch it again with `upload` on, then confirm in App Store Connect that the build appears under TestFlight with the version and build number in the run summary and finishes processing;
 5. dispatch `macos` once to confirm the Mac archive still builds.
 
-Retire Xcode Cloud only after a GitHub Actions upload has finished processing in App Store Connect. First disable the Xcode Cloud workflow in App Store Connect (Xcode Cloud › Manage Workflows), so it cannot upload builds with overlapping numbers. Then, in a single pull request, delete `ci_scripts/` and `Crest.xcodeproj/xcshareddata/xcodecloud/manifest.json` together with the `.gitignore` exception for that manifest and `Scripts/Tests/test_xcode_cloud_configuration.py`, moving that file's shared-scheme archive test into `Scripts/Tests/test_app_store_archive.py`. The same pull request removes the remaining references to Xcode Cloud and `ci_scripts/` in `Scripts/ci-changed-areas.py`, `Scripts/release_note_catalog.py`, `Scripts/check-python-compat.py`, `Scripts/crest_version.py`, `.config/mise/tasks/repository.toml`, `CONTRIBUTING.md`, `Documentation/RepositoryGuardrails.md` and this document.
+Retire Xcode Cloud only after a GitHub Actions upload has finished processing in App Store Connect. First disable the Xcode Cloud workflow in App Store Connect (Xcode Cloud › Manage Workflows), so it cannot upload builds with overlapping numbers. Then, in a single pull request, delete `ci_scripts/` and `Crest.xcodeproj/xcshareddata/xcodecloud/manifest.json` together with the `.gitignore` exception for that manifest and `Scripts/Tests/test_xcode_cloud_configuration.py`, moving that file's shared-scheme archive test into `Scripts/Tests/test_app_store_archive.py`. The same pull request removes the remaining references to Xcode Cloud and `ci_scripts/` in `Scripts/ci-changed-areas.py`, `Scripts/release_note_catalog.py`, `.config/mise/tasks/lint/python39.py`, `Scripts/crest_version.py`, `.config/mise/tasks/repository.toml`, `CONTRIBUTING.md`, `Documentation/RepositoryGuardrails.md` and this document.
 
 ## Local macOS iteration
 

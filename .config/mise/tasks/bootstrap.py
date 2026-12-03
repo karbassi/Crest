@@ -43,5 +43,5 @@ if sys.platform == "darwin":
 else:
     print("Skipped: generating Crest.xcodeproj needs macOS.")
 run(sys.executable, "Scripts/crest_version.py", "check")
-run(sys.executable, "Scripts/check-repository.py", "identity")
-run(sys.executable, "Scripts/check-repository.py", "cache-hygiene")
+run(sys.executable, ".config/mise/tasks/lint/repository.py", "identity")
+run(sys.executable, ".config/mise/tasks/lint/repository.py", "cache-hygiene")

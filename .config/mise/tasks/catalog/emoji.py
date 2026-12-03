@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Regenerate the emoji picker catalog from Unicode's emoji-test.txt; `--check` fails when it is stale"
+#USAGE flag "--check" help="Fail when the catalog differs instead of rewriting it"
+#USAGE flag "--unicode-version <version>" help="The Unicode Emoji version to read (default the script's)"
+#USAGE flag "--source <path>" help="Read emoji-test.txt from this path instead of Unicode's website"
 """Generate Crest's emoji picker catalog from Unicode's official test data."""
 
 from __future__ import annotations
@@ -12,7 +16,8 @@ import sys
 from urllib.request import Request, urlopen
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+# This file is .config/mise/tasks/catalog/emoji.py.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_UNICODE_VERSION = "17.0"
 DEFAULT_SOURCE_URL = (
     f"https://www.unicode.org/Public/{DEFAULT_UNICODE_VERSION}.0/emoji/emoji-test.txt"

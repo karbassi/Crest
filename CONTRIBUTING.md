@@ -50,7 +50,7 @@ changing engine inputs.
 
 Run `mise run check` for the fast repository checks: architecture, public source, licenses, the Python 3.9 build scripts and release notes.
 
-Run `Scripts/check-repository.py identity` after product metadata or persistent identifier changes. Run `Scripts/check-repository.py cache-hygiene` after building or testing, and run `mise run validate` for the macOS and iOS unit gates. The validation task reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
+Run `mise run lint:repository identity` after product metadata or persistent identifier changes. Run `mise run lint:repository cache-hygiene` after building or testing, and run `mise run validate` for the macOS and iOS unit gates. The validation task reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
 
 For desktop interface changes, run `npm run typecheck` and `npm run build` in
 `CrestDesktop/ui`, and `dotnet test` for the core it links.
@@ -93,7 +93,7 @@ concrete outcomes. The public
 release milestones summarize planned work. Only the maintainer adds items to
 them: opening an issue or a pull request doesn't put it on the roadmap or
 commit to building it. [The roadmap](Documentation/ROADMAP.md)
-is generated from public GitHub issues with `Scripts/render-roadmap.py --write`.
+is generated from public GitHub issues with `mise run roadmap --write`.
 The renderer updates only its marked section, preserving the platform notes.
 
 See [SUPPORT.md](SUPPORT.md) for reporting routes and

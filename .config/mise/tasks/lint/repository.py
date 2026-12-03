@@ -1,8 +1,13 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Check the project, module and bundle identities (`identity`), or that no Xcode or Swift build output is left in the checkout (`cache-hygiene [ROOT]`)"
+#USAGE arg "<check>" help="The check to run" {
+#USAGE   choices "identity" "cache-hygiene"
+#USAGE }
+#USAGE arg "[root]" help="For cache-hygiene, the directory to check (default this checkout)"
 """Check the repository's identities and that no build output was left in it.
 
-    check-repository.py identity              the names Crest's persistence rests on
-    check-repository.py cache-hygiene [ROOT]  no Xcode or Swift build artifacts under ROOT
+    mise run lint:repository identity              the names Crest's persistence rests on
+    mise run lint:repository cache-hygiene [ROOT]  no Xcode or Swift build artifacts under ROOT
 
 `identity` reads project.yml: the project and module names and both apps'
 bundle identifiers name the stores, defaults and Keychain items an installed
@@ -21,7 +26,8 @@ import sys
 from typing import List, Optional
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[1]
+# This file is .config/mise/tasks/lint/repository.py.
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 
 class CheckFailed(Exception):
