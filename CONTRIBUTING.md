@@ -48,13 +48,15 @@ changing engine inputs.
 
 ## Validation
 
-Run `Scripts/validate-identity.sh` after product metadata or persistent identifier changes. Run `Scripts/validate-cache-hygiene.sh` after building or testing, and run `mise run validate` for the macOS and iOS unit gates. The validation task reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
+Run `mise run check` for the fast repository checks: architecture, public source, licenses, the Python 3.9 build scripts and release notes.
+
+Run `Scripts/check-repository.py identity` after product metadata or persistent identifier changes. Run `Scripts/check-repository.py cache-hygiene` after building or testing, and run `mise run validate` for the macOS and iOS unit gates. The validation task reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
 
 For desktop interface changes, run `npm run typecheck` and `npm run build` in
 `CrestDesktop/ui`, and `dotnet test` for the core it links.
 
 For repository-only changes, run `Scripts/check-architecture.py` and
-`Scripts/check-swift-format.sh`; use `--base main` to include committed branch
+`mise run lint:swift`; use `mise run lint:swift -- --base main` to include committed branch
 changes in the formatting check.
 `Scripts/audit-periphery.sh` repeats the dead-code evidence audit across every
 app scheme and configuration when Periphery is installed. Its output never
@@ -133,7 +135,7 @@ version of its merge base with `main`, and local and Xcode builds show the
 anchor version with build `1`.
 
 Opening a major or minor release line is a separate release decision. Use
-`Scripts/set-version.sh --release X.Y.Z` only when that line has been
+`mise run version:set -- --release X.Y.Z` only when that line has been
 explicitly approved. The release workflows own distributed integer build
 numbers while the repository keeps build `1` as its local fallback.
 

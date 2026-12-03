@@ -10,6 +10,8 @@ on:
     paths:
       - CrestCore/native/ContentFilter/**
       - Scripts/control-plane/content_filter.py
+      - Scripts/control-plane/content_filter_recipe.py
+      - Scripts/control-plane/input_key.py
       - Scripts/control-plane/fetch-content-filter.py
       - Scripts/control-plane/publish-content-filter.py
       - .github/workflows/content-filter.yml
@@ -18,6 +20,8 @@ on:
     paths:
       - CrestCore/native/ContentFilter/**
       - Scripts/control-plane/content_filter.py
+      - Scripts/control-plane/content_filter_recipe.py
+      - Scripts/control-plane/input_key.py
       - Scripts/control-plane/fetch-content-filter.py
       - Scripts/control-plane/publish-content-filter.py
       - .github/workflows/content-filter.yml

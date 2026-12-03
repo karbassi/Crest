@@ -12,10 +12,11 @@ profile and the layers it names. Anything else — the Swift UI framework, the d
 native core, packaging — is built per release.
 """
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
+
+from input_key import input_key, location
 
 # Every helper app an engine may contain, by what follows "Chromium Helper" in
 # its name, and whether V8 in it maps executable memory and so needs the JIT
@@ -40,7 +41,7 @@ ENGINE = "CrestEngines/Chromium"
 LAYERS = f"{ENGINE}/Layers"
 REPO = Path(__file__).resolve().parents[2]
 
-# Every engine's inputs: the source, Crest's shared patches and overlay, the
+# Every engine's inputs, by name: the source, Crest's shared patches and overlay, the
 # contracts the binding compiles against, and the scripts that prepare,
 # configure and build it. Each host adds the inputs only its engine compiles,
 # its own files and the layers its profile names, so changing one host's
@@ -65,6 +66,10 @@ HOST_INPUTS = {
     MAC: ("CrestEngines/Chromium/Apple/CrestChromiumHost.h",),
     "win-x64": ("CrestEngines/Chromium/Hosts/win-x64.json",),
 }
+# Where an input lives now when it has moved since it became an input, by its
+# name. The key hashes each input under its name, so a move adds an entry here
+# and every host's key, and the engine published under it, stays as it was.
+MOVED_INPUTS = {}
 
 
 def host_layers(host: str = MAC, repo: Path = REPO) -> list[str]:
@@ -101,8 +106,14 @@ def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
     return (*COMMON_INPUTS, *HOST_INPUTS[host], *(f"{LAYERS}/{name}" for name in host_layers(host, repo)))
 
 
-# The Mac engine's inputs, which callers that predate hosts read.
-INPUTS = inputs(MAC)
+def input_paths(host: str = MAC, repo: Path = REPO) -> tuple:
+    """Where each of `host`'s inputs lives now, relative to the checkout."""
+    return tuple(location(name, MOVED_INPUTS) for name in inputs(host, repo))
+
+
+# Where the Mac engine's inputs live, which callers that predate hosts read:
+# a later checkout extracts them from a release's tree to key its engine.
+INPUTS = input_paths(MAC)
 
 
 def unknown_engine_helpers(helpers) -> list:
@@ -112,21 +123,7 @@ def unknown_engine_helpers(helpers) -> list:
 
 
 def engine_key(repo: Path, host: str = MAC) -> str:
-    digest = hashlib.sha256()
-    for name in inputs(host, repo):
-        path = repo / name
-        # Ordered by their path's parts as the Mac and Linux compare them, case
-        # and all, since Windows paths compare without case and would hash a
-        # directory's files in another order, under another key.
-        files = sorted((p for p in path.rglob("*") if p.is_file()),
-                       key=lambda p: p.relative_to(repo).parts) if path.is_dir() else [path]
-        if not files or not all(p.is_file() for p in files):
-            raise SystemExit(f"Missing engine input: {name}")
-        for file in files:
-            relative = file.relative_to(repo).as_posix()
-            digest.update(relative.encode() + b"\0")
-            digest.update(hashlib.sha256(file.read_bytes()).hexdigest().encode() + b"\n")
-    return digest.hexdigest()
+    return input_key(repo, inputs(host, repo), MOVED_INPUTS, "engine")
 
 
 SECTION = re.compile(r"^--- a/(\S+)\n\+\+\+ b/(\S+)\n", re.MULTILINE)

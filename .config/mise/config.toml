@@ -23,5 +23,9 @@ includes = [
 node = "24.23.0"
 python = "3.13.18"
 ripgrep = "16.0.0"
+# rustup and cargo, for building the content filter from source: when its
+# sources differ from CrestCore/native/ContentFilter/artifact.lock.json, or
+# to publish it. Keep the version the crate's rust-toolchain.toml pins.
+rust = { version = "1.99.1", profile = "minimal" }
 # Crest.xcodeproj is tracked; a different XcodeGen rewrites its schemes.
 "aqua:yonaskolb/XcodeGen" = { version = "2.46.0", os = ["macos"] }

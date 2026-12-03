@@ -120,6 +120,6 @@ scheme="$repository_path/Crest.xcodeproj/xcshareddata/xcschemes/${expected_schem
 [ -f "$scheme" ] || fail "The shared ${expected_scheme} archive scheme is missing."
 
 CREST_VERSION_REPOSITORY_ROOT="$repository_path" \
-    "$repository_path/Scripts/check-version.sh" --static
+    python3 "$repository_path/Scripts/crest_version.py" check --static
 
 echo "Validated manual ${CI_PRODUCT_PLATFORM} archive for ${cloud_commit} from ${repository_url} with ${expected_scheme} on submission-supported Xcode ${xcode_version} (${xcode_build})."

@@ -158,13 +158,20 @@ def mac_test_library(static_library: Path, folder: Path) -> Path:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runtime", required=True, choices=[*content_filter.TARGETS, "host"])
-    parser.add_argument("--cache", type=Path, default=content_filter.REPOSITORY / "CrestCore/artifacts/content-filter")
-    parser.add_argument("--repository", default=os.environ.get("CREST_CONTENT_FILTER_REPOSITORY", REPOSITORY))
+    parser.add_argument("--cache", type=Path, default=content_filter.REPOSITORY / "CrestCore/artifacts/content-filter",
+                        help="Where downloaded archives are kept (default: CrestCore/artifacts/content-filter)")
+    parser.add_argument("--repository", default=os.environ.get("CREST_CONTENT_FILTER_REPOSITORY", REPOSITORY),
+                        help="The GitHub repository whose releases hold the archive "
+                             f"(default: $CREST_CONTENT_FILTER_REPOSITORY, else {REPOSITORY})")
+    parser.add_argument("--from-source", action="store_true",
+                        default=os.environ.get("CREST_CONTENT_FILTER_FROM_SOURCE") == "1",
+                        help="Compile the library from source, which needs Rust, instead of downloading it "
+                             "(default: on when $CREST_CONTENT_FILTER_FROM_SOURCE is 1)")
     args = parser.parse_args()
 
-    from_source = os.environ.get("CREST_CONTENT_FILTER_FROM_SOURCE") == "1"
+    from_source = args.from_source
     if not from_source and content_filter.read_lock()["key"] != content_filter.artifact_key():
         if content_filter.cargo() is None:
             raise SystemExit(f"The content filter's sources differ from {content_filter.LOCK} and no Rust "

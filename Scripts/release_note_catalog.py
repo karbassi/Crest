@@ -562,7 +562,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
         if (proposed.major, proposed.minor) <= (previous.major, previous.minor):
             raise CatalogValidationError(
                 f"{VERSION_FILE_PATH} changes only to open a new release line "
-                f"(Scripts/set-version.sh --release); versions come from git, so leave it at {previous}"
+                f"(Scripts/crest_version.py set --release); versions come from git, so leave it at {previous}"
             )
 
     before_files = {file.path: file for file in notes_files(documents_at(repository_root, merge_base_sha))}

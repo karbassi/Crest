@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "control-plane"))
 import chromium_engine  # noqa: E402
@@ -64,6 +65,17 @@ class EngineHostTests(unittest.TestCase):
         self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/app/theme/crest/BRANDING", "COMPANY=Crest\n")
         self.assertEqual(chromium_engine.engine_key(self.repo, WINDOWS),
                          "eb11641b270ead01105f87fea16e003b78945397ab33540970bb8f1d1d6bf07b")
+
+    def test_moving_an_input_keeps_every_key(self):
+        # A move that changed the key would leave every host without a
+        # published engine; the moved input keeps its name in MOVED_INPUTS.
+        keys = self.keys()
+        overlay = f"{chromium_engine.ENGINE}/Overlay"
+        (self.repo / "Moved").mkdir()
+        (self.repo / overlay).rename(self.repo / "Moved/Overlay")
+        with mock.patch.dict(chromium_engine.MOVED_INPUTS, {overlay: "Moved/Overlay"}):
+            self.assertEqual(self.keys(), keys)
+            self.assertIn("Moved/Overlay", chromium_engine.input_paths(MAC, self.repo))
 
     def test_a_shared_change_rekeys_every_host(self):
         mac, windows = self.keys()

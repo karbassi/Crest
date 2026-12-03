@@ -58,7 +58,7 @@ type you touch. The rules that matter most:
 - **Touch-only.** Apply the layout to the files your change touches. A feature
   pull request never carries a repository-wide reformatting pass.
 - **Formatters and builds.** Before finishing, run
-  `Scripts/check-swift-format.sh` for Swift changes,
+  `mise run lint:swift` for Swift changes,
   `mise run lint:dotnet` for CrestCore changes, the desktop
   interface's gates (below) for TypeScript and Svelte changes, and build the
   affected targets.

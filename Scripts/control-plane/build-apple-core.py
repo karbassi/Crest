@@ -128,7 +128,9 @@ def main():
                                                repo / "Scripts/control-plane/mac_core.py"]
     # The content filter library the core links: the one its lock names, or
     # its sources compiled while they differ from the lock.
-    for name in content_filter.INPUTS + (content_filter.LOCK, "Scripts/control-plane/fetch-content-filter.py"):
+    for name in content_filter.INPUTS + (content_filter.LOCK, "Scripts/control-plane/fetch-content-filter.py",
+                                         "Scripts/control-plane/content_filter.py",
+                                         "Scripts/control-plane/input_key.py"):
         path = repo / name
         inputs += [p for p in path.rglob("*") if p.is_file()] if path.is_dir() else [path]
     digest = hashlib.sha256(f"{version}:{platform}:{sdk}:{os.environ.get('DEVELOPER_DIR', '')}:"

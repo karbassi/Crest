@@ -72,7 +72,6 @@ class XcodeCloudConfigurationTests(unittest.TestCase):
                 self.assertIn(blueprint_name, archivable_blueprints)
 
 
-    @REQUIRES_PLUTIL
     @REQUIRES_GENERATED_PROJECT
     def test_post_clone_guard_accepts_submission_xcode_from_crest_and_rejects_the_rest(self) -> None:
         guard = REPOSITORY_ROOT / "ci_scripts" / "ci_post_clone.sh"

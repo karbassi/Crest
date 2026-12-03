@@ -12,7 +12,6 @@ import unittest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 ARCHITECTURE_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-architecture.py"
-FORMAT_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-swift-format.sh"
 
 def load_architecture_module():
     spec = importlib.util.spec_from_file_location(

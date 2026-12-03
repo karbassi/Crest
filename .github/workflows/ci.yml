@@ -71,13 +71,17 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
-      - name: Install the repository shell
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends zsh
+      # Python 3.9 is the one Xcode ships, which the scripts its builds run
+      # must keep working on.
+      - uses: ./.github/actions/setup-mise
+        with:
+          tools: python python@3.9.25
 
       - name: Test retained script contracts
-        run: python3 -m unittest discover -s Scripts/Tests
+        run: mise run test:scripts
+
+      - name: Check the build scripts on Python 3.9
+        run: mise run lint:python39
 
   core:
     name: .NET core contracts and lint
@@ -88,9 +92,11 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
+      # Rust builds the content filter when a change makes its sources differ
+      # from the published lock.
       - uses: ./.github/actions/setup-mise
         with:
-          tools: dotnet python
+          tools: dotnet python rust
 
       - name: Test core contracts
         run: mise run test:core
@@ -103,7 +109,7 @@ jobs:
         run: mise run lint:dotnet
 
       - name: Check architecture boundaries
-        run: python3 Scripts/check-architecture.py
+        run: mise run lint:architecture
 
   # The core every desktop app links, built and tested on Windows: its
   # contracts, its Native AOT library with the system SQLite and the content
@@ -124,7 +130,7 @@ jobs:
 
       - uses: ./.github/actions/setup-mise
         with:
-          tools: dotnet
+          tools: dotnet rust
 
       - name: Test core contracts
         run: mise run test:core

@@ -15,14 +15,14 @@ run = "dotnet run --project CrestCore/tools/CrestCore.Generator --nologo -- --ro
 # Setup ---------------------------------------------------------------------
 
 [bootstrap]
-description = "Generate the contracts, link the contribution skill and, on macOS, generate Crest.xcodeproj"
+description = "Generate the contracts, link the contribution skill, on macOS generate Crest.xcodeproj, and check the version, identity and cache hygiene"
 depends = ["generate"]
 run = [
   "python .config/mise/lib/link_skill.py",
   "python .config/mise/lib/apple_only.py --skip xcodegen generate",
-  "python .config/mise/lib/apple_only.py --skip Scripts/check-version.sh",
-  "python .config/mise/lib/apple_only.py --skip Scripts/validate-identity.sh",
-  "python .config/mise/lib/apple_only.py --skip Scripts/validate-cache-hygiene.sh",
+  "python Scripts/crest_version.py check",
+  "python Scripts/check-repository.py identity",
+  "python Scripts/check-repository.py cache-hygiene",
 ]
 
 # Checks --------------------------------------------------------------------
@@ -38,9 +38,9 @@ run = [
 ]
 
 ["lint:swift"]
-description = "macOS: swift-format lint of the changed Swift files; pass `--base REF` or `-- PATH ...`"
+description = "swift-format lint of the changed Swift files (Xcode's, or one on PATH); pass `--base REF`, `--all` or `-- PATH ...`"
 # Arguments after `mise run lint:swift --` reach the script as given, quoted.
-run = "python .config/mise/lib/apple_only.py Scripts/check-swift-format.sh"
+run = "python Scripts/check-swift-format.py"
 
 ["test:core"]
 description = "Run the core's contract tests"
@@ -65,13 +65,17 @@ run = "python .config/mise/lib/apple_only.py Scripts/audit-periphery.sh"
 
 # Versions ------------------------------------------------------------------
 
+["version:show"]
+description = "Print the version git gives HEAD; pass `next` for the next commit on main, or `--at REF`"
+run = "python Scripts/crest_version.py"
+
 ["version:check"]
-description = "macOS: check Config/Version.xcconfig and the release notes"
-run = "python .config/mise/lib/apple_only.py Scripts/check-version.sh"
+description = "Check Config/Version.xcconfig, its metadata and the release notes; on macOS also Xcode's build settings, unless `--static`"
+run = "python Scripts/crest_version.py check"
 
 ["version:set"]
-description = "macOS: open a new release line (maintainers), for example `mise run version:set -- --release 1.2.0`"
-run = "python .config/mise/lib/apple_only.py Scripts/set-version.sh"
+description = "Open a new release line (maintainers), for example `mise run version:set -- --release 1.2.0`"
+run = "python Scripts/crest_version.py set"
 
 # Builds --------------------------------------------------------------------
 

@@ -177,7 +177,7 @@ Windows build for verification.
 - Visual Studio 2026 with Desktop development with C++, MFC/ATL and the
   Windows 11 SDK 10.0.28000 with its Debugging Tools (Chromium pins that SDK).
 - [mise](https://mise.jdx.dev) for the .NET SDK pinned by `global.json`,
-  Python and Node.js (`mise install`), Rust through rustup (the content
+  Python, Node.js and Rust (`mise install`; Rust builds the content
   filter), and Git for Windows (which carries GNU patch).
 - Keep the Chromium tree at a short path such as `C:\CrestBuild\cr\src`:
   Windows limits paths to 260 characters unless long paths are enabled.

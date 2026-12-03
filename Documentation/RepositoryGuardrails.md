@@ -7,16 +7,16 @@ Crest keeps repository checks narrow enough to express real architecture contrac
 The root `.swift-format` configuration preserves Crest's four-space indentation and 120-column style. Check current staged, unstaged, and untracked Swift changes without rewriting them:
 
 ```sh
-Scripts/check-swift-format.sh
+mise run lint:swift
 ```
 
 For a branch or pull request, include every Swift file changed since a known base:
 
 ```sh
-Scripts/check-swift-format.sh --base main
+mise run lint:swift -- --base main
 ```
 
-The script only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass.
+The task runs `Scripts/check-swift-format.py`, which only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
 
 ## Versions
 
@@ -32,10 +32,10 @@ python3 Scripts/crest_version.py next       # the version the next commit on mai
 
 A branch takes the version of its merge base with `main`. The script needs the
 full history and refuses a shallow clone. Every published build passes its
-version to `xcodebuild` as `MARKETING_VERSION`; `Scripts/check-version.sh`
-checks that the file holds only the anchor and that the Info.plists take the
-version from the build settings. Opening a release line uses
-`Scripts/set-version.sh --release X.Y.Z` and remains an explicit release
+version to `xcodebuild` as `MARKETING_VERSION`; `Scripts/crest_version.py check`
+(`mise run version:check`) checks that the file holds only the anchor and that
+the Info.plists take the version from the build settings. Opening a release
+line uses `Scripts/crest_version.py set --release X.Y.Z` and remains an explicit release
 decision. Neither path changes `CURRENT_PROJECT_VERSION`; the release
 workflows own distributed build numbers.
 
@@ -185,7 +185,7 @@ Swift tests or direct app validation.
 
 The supported guards follow the same dependency direction as production code. Framework-neutral default-browser and passkey values and policies stay in Domain, their observable workflow controllers stay in Application, and AuthenticationServices, AppKit, UIKit, and Security bridges stay in shared or platform Infrastructure. Launch flags are parsed by `BrowserLaunchEnvironment`, evaluated by the Application launch policy, and read from the process only by the Infrastructure adapter; BrowserStore composition consumes that typed value.
 
-Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The scripts a build runs itself, `build-apple-core.py` from Xcode and `fetch-content-filter.py` with `content_filter.py` from MSBuild, must stay compatible with the Python 3.9 runtime bundled with Xcode. The rest of the tooling and its tests need Python 3.11 or newer.
+Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The scripts a build runs itself, `build-apple-core.py` from Xcode and `fetch-content-filter.py` with `content_filter.py` from MSBuild, must stay compatible with the Python 3.9 runtime bundled with Xcode; `mise run lint:python39`, which CI runs too, checks them and the modules they import on a real Python 3.9. The rest of the tooling and its tests need Python 3.11 or newer.
 
 ## Periphery evidence audit
 
