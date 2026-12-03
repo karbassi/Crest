@@ -79,7 +79,7 @@ ENTRY_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # What a pull request may change without a release note: documentation,
 # Markdown anywhere, the repository's own tooling, and the version file, which
 # has its own rule. Everything else reaches the apps.
-NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", "ci_scripts/", "Scripts/")
+NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", "Scripts/")
 # Engine and packaging scripts shape what ships.
 NOTED_FOLDERS = ("Scripts/control-plane/",)
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")

@@ -61,8 +61,8 @@ def verified(path: Path, digest: str) -> bool:
 
 
 def download(url: str) -> bytes:
-    """The file at `url`. A transfer the connection cuts short, as Xcode Cloud's
-    sometimes does, carries on from where it stopped, a few times at most."""
+    """The file at `url`. A transfer the connection cuts short carries on from
+    where it stopped, a few times at most."""
     data = b""
     failure = None
     for attempt in range(DOWNLOAD_ATTEMPTS):

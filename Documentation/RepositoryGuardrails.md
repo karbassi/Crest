@@ -86,7 +86,7 @@ pull request that changes app code without adding a fragment, that changes,
 moves or deletes an existing entry, that adds entries anywhere but a new
 fragment, or that changes `Config/Version.xcconfig` without opening a new
 release line. Documentation, Markdown and the repository's own tooling
-(`.github/`, `Scripts/` outside `Scripts/control-plane/`, `ci_scripts/`) need
+(`.github/`, `Scripts/` outside `Scripts/control-plane/`) need
 no fragment. Check a branch's committed changes, or the working notes, with:
 
 ```sh
@@ -171,8 +171,8 @@ again in full on the macOS runner of the Chromium host build, or of the iOS
 build when a change skips the Mac builds. The suite covers release workflow,
 version, release-note publication, public-source, and CloudKit environment
 contracts. These tests do not build the app; they need Python 3.11 or newer,
-Git, zsh, `patch` and a C++ compiler, and the version and Xcode Cloud guard
-tests also need macOS `plutil`.
+Git, zsh, `patch` and a C++ compiler, and the version guard tests also need
+macOS `plutil`.
 
 `Scripts/check-public-source.py` separately inspects the exact Git index and
 rejects coding-assistant instructions or state, machine-local editor files,

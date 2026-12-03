@@ -29,8 +29,8 @@ that the Info.plists and project.yml take it from the build settings, and the
 release notes. Without --static it also resolves the Xcode project's build
 settings, which needs macOS and Xcode; elsewhere it checks statically. `check`
 and `set` work on CREST_VERSION_REPOSITORY_ROOT when it is set, otherwise on
-this script's checkout. Xcode Cloud runs this under the system Python 3.9, so
-it keeps to the standard library.
+this script's checkout. The App Store archive workflow's guard imports this
+under the system Python 3.9, so it keeps to the standard library.
 """
 
 from __future__ import annotations
@@ -304,7 +304,7 @@ class VersionMetadata:
             raise VersionError("Config/Version.xcconfig must define MARKETING_VERSION exactly once.")
         if any(self.BUILD_SETTING.match(line) for line in lines):
             raise VersionError(
-                "Xcode Cloud owns distributed build numbers; "
+                "The release workflows own distributed build numbers; "
                 "keep CURRENT_PROJECT_VERSION out of Config/Version.xcconfig."
             )
         anchor_text = self.anchor_text()
