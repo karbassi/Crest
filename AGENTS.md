@@ -61,8 +61,7 @@ has the details.
   fragment or in the per-version files under
   `Documentation/ReleaseNotes/<major>.<minor>/`, which are history. The
   **Version and release notes** check enforces these rules on every pull
-  request; after committing, run it locally with
-  `python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main`.
+  request; after committing, run it locally with `mise run notes:check`.
 
 ## Generated localization catalog
 

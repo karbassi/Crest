@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+#MISE description="swift-format lint of the changed Swift files (Xcode's, or one on PATH); pass `--base REF`, `--all` or paths"
+#MISE raw_args=true
 """Lint Swift sources with swift-format and the repository's .swift-format.
 
-    check-swift-format.py                 the Swift files changed in the worktree and index, and untracked ones
-    check-swift-format.py --base REF      those, plus the ones committed since the merge base with REF
-    check-swift-format.py --all           every tracked Swift file
-    check-swift-format.py -- PATH ...     the given files
+    mise run lint:swift                   the Swift files changed in the worktree and index, and untracked ones
+    mise run lint:swift --base REF        those, plus the ones committed since the merge base with REF
+    mise run lint:swift --all             every tracked Swift file
+    mise run lint:swift PATH ...          the given files
 
 Generated sources follow their generator, not the formatter, so files under a
 `Generated/` directory are skipped. The formatter is CREST_SWIFT_FORMAT when
@@ -22,8 +24,8 @@ import sys
 from typing import List, Optional
 
 
-SCRIPT_REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
-USAGE = "Usage: .config/mise/lib/check-swift-format.py [--base GIT_REF | --all] [-- PATH ...]"
+SCRIPT_REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
+USAGE = "Usage: mise run lint:swift [--base GIT_REF | --all] [PATH ...]"
 
 
 class CheckFailed(Exception):
@@ -119,10 +121,13 @@ def parse_arguments(arguments: List[str]):
         elif argument == "--all":
             every = True
         elif argument == "--":
-            explicit = arguments
+            explicit += arguments
             break
-        else:
+        elif argument.startswith("-"):
             raise usage()
+        else:
+            # mise drops a `--`, so a bare argument is a path.
+            explicit.append(argument)
     if every and (base is not None or explicit):
         raise usage()
     return base, every, explicit
@@ -159,6 +164,9 @@ def run(arguments: List[str]) -> int:
 
 
 def main() -> int:
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     try:
         return run(sys.argv[1:])
     except CheckFailed as failure:

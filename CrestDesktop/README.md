@@ -136,7 +136,7 @@ folder outside the checkout. Start both windows in the same state and leave
 them idle while the recorder sends the shortcut to each one in turn.
 
 ```sh
-swift .config/mise/lib/desktop/desktop-parity.swift capture NATIVE_PID SVELTE_PID sidebar "$HOME/Movies/Crest Sidebar"
+mise run desktop:parity capture NATIVE_PID SVELTE_PID sidebar "$HOME/Movies/Crest Sidebar"
 open "$HOME/Movies/Crest Sidebar/index.html"
 ```
 
@@ -156,7 +156,7 @@ in both windows, use the position of each **Test Peek** button. The optional
 last argument specifies how many milliseconds to capture after the input.
 
 ```sh
-swift .config/mise/lib/desktop/desktop-parity.swift capture-click NATIVE_PID SVELTE_PID NATIVE_X,NATIVE_Y SVELTE_X,SVELTE_Y "$HOME/Movies/Crest Peek" 1200
+mise run desktop:parity capture-click NATIVE_PID SVELTE_PID NATIVE_X,NATIVE_Y SVELTE_X,SVELTE_Y "$HOME/Movies/Crest Peek" 1200
 ```
 
 To compare pointer-driven motion, provide a start and destination for each window.
@@ -164,7 +164,7 @@ The recorder rests the pointer at the start before recording the move. For examp
 with both sidebars collapsed on the left, this records their edge reveal.
 
 ```sh
-swift .config/mise/lib/desktop/desktop-parity.swift capture-hover NATIVE_PID SVELTE_PID 700,500 2,500 700,500 2,500 "$HOME/Movies/Crest Edge Reveal" 1000
+mise run desktop:parity capture-hover NATIVE_PID SVELTE_PID 700,500 2,500 700,500 2,500 "$HOME/Movies/Crest Edge Reveal" 1000
 ```
 
 Use this mode to compare shared controls, layout and motion. Web pages in the

@@ -1,14 +1,10 @@
-#!/usr/bin/env python3
 """Publish the native core for the Mac: a NativeAOT library for each
 architecture, combined into one library that holds them all.
 
 The Xcode build's core phase (build/apple-core.py) publishes the
 architectures its build asks for. A release, the local install and the review
-targets call this directly for the universal library:
-
-    python3 .config/mise/lib/mac_core.py [--output DIR] [--architectures arm64 x86_64]
+targets publish the universal library with `package:mac-core`.
 """
-import argparse
 import os
 from pathlib import Path
 import shutil
@@ -84,19 +80,3 @@ def publish(dotnet, output: Path, architectures=tuple(RUNTIMES), environment=Non
 def architectures_of(library: Path) -> set:
     """The architectures `library` holds."""
     return set(subprocess.check_output(["lipo", "-archs", str(library)], text=True).split())
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Where the library goes")
-    parser.add_argument("--architectures", nargs="+", default=list(RUNTIMES), choices=list(RUNTIMES))
-    args = parser.parse_args()
-    dotnet = dotnet_path()
-    if dotnet is None:
-        sys.exit("Install the SDK global.json pins: run `mise install`")
-    library = publish(dotnet, args.output.resolve(), tuple(args.architectures))
-    print(library)
-
-
-if __name__ == "__main__":
-    main()

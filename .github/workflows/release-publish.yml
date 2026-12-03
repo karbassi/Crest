@@ -94,7 +94,7 @@ jobs:
             # when that commit adds a write-up, which is checked again here.
             channel=development
             if [[ "$REQUESTED_CHANNEL" == "stable" ]]; then
-              write_up="$(python3 .config/mise/lib/release_note_catalog.py --added-write-up "$source_sha")"
+              write_up="$(python3 .config/mise/tasks/notes.py --added-write-up "$source_sha")"
               if [[ -z "$write_up" ]]; then
                 printf '%s adds no Stable write-up, so it cannot publish Stable.\n' "$short_sha" >&2
                 exit 1
@@ -202,7 +202,7 @@ jobs:
             release_note_state_arguments+=(--state "$previous_release_note_state")
           fi
           release_note_marker="$(
-            python3 .config/mise/lib/release_note_publication.py \
+            python3 .config/mise/tasks/release/publication.py \
               "${release_note_state_arguments[@]}"
           )"
 
@@ -519,7 +519,7 @@ jobs:
           test -d "$engine_root/Chromium.app"
 
           # The native core the UI framework links against, then the framework.
-          python3 .config/mise/lib/mac_core.py --output "$release_root/core"
+          python3 .config/mise/tasks/package/mac-core.py --output "$release_root/core"
           core_library="$release_root/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
           xcodebuild build \
@@ -797,7 +797,7 @@ jobs:
               '' \
               'This branch is written by the production release workflow. Its signed stable, nightly, and development appcasts point only to notarized assets in GitHub Releases.' \
               > "$updates_checkout/README.md"
-            python3 .config/mise/lib/release_note_publication.py advance \
+            python3 .config/mise/tasks/release/publication.py advance \
               --state "$updates_checkout/$release_note_state_filename" \
               --channel "$RELEASE_CHANNEL" \
               --output "$updates_checkout/$release_note_state_filename"

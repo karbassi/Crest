@@ -207,7 +207,7 @@ fi
 
 # --- Crest: the native core and interface framework, packaged with the
 # engine. ---
-CREST_DOTNET="$dotnet" python3 .config/mise/lib/mac_core.py >/dev/null
+CREST_DOTNET="$dotnet" python3 .config/mise/tasks/package/mac-core.py >/dev/null
 core_library="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
 for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
 

@@ -70,7 +70,7 @@ DESKTOP_ONLY = Area(
     name="desktop only",
     folders=("CrestDesktop/", ".github/actions/package-windows/"),
     files=(
-        ".config/mise/tasks/package/windows.py", ".config/mise/lib/windows_update_feed.py", ".config/mise/lib/smoke-windows.mjs",
+        ".config/mise/tasks/package/windows.py", ".config/mise/lib/windows_update_feed.py",
         ".github/workflows/windows-alpha.yml", ".github/workflows/windows-engine.yml",
         ".github/workflows/windows-release.yml",
     ),

@@ -151,7 +151,7 @@ def main():
     run("git", "commit", "-s", "--allow-empty", "-m", subject)
     if args.receipt:
         # The checks the pull request will face.
-        run(sys.executable, REPO / ".config/mise/lib/release_note_catalog.py", "--repository-root", REPO,
+        run(sys.executable, REPO / ".config/mise/tasks/notes.py", "--repository-root", REPO,
             "--pull-request", args.base_sha)
     # The branch is named for the release and its base. An earlier run that
     # pushed it but didn't open its PR left it there, so reuse it as it is.

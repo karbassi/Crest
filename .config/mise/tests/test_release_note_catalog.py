@@ -13,7 +13,7 @@ import unittest
 
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
-CATALOG_SCRIPT = REPOSITORY_ROOT / ".config/mise/lib/release_note_catalog.py"
+CATALOG_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/notes.py"
 
 
 class ReleaseNoteCatalogTests(unittest.TestCase):

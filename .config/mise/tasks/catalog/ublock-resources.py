@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+#MISE description="Maintainers: build, publish or locate the content filter's scriptlet resources from uBlock Origin (needs Node)"
+#MISE raw_args=true
 """Build and publish the resources Crest's content filter loads for scriptlets.
 
 Scriptlets (`##+js(...)`) and redirect filters (`$redirect=`) name resources
@@ -29,11 +31,12 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+REPOSITORY = Path(__file__).resolve().parents[4]
+# The generator and the lock, which the core's comments name, stay with the shared modules.
+HERE = REPOSITORY / ".config/mise/lib/ublock-resources"
 sys.path.insert(0, str(HERE.parent))
 from repository import REPOSITORY as GITHUB_REPOSITORY  # noqa: E402
 
-REPOSITORY = HERE.parents[3]
 LOCK = HERE / "resources.lock.json"
 LIBRARY = REPOSITORY / "CrestCore/src/CrestCore/Application/ContentBlocking/FilterLibrary.cs"
 

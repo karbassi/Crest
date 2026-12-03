@@ -227,7 +227,7 @@ Windows Hello, it follows the platform.
   `["mac", "ios"]`, since no list means every platform). It never touches
   `Config/Version.xcconfig` or `CURRENT_PROJECT_VERSION`: each commit on
   `main` takes its version from git when it merges. After committing, pass
-  `python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main`.
+  `mise run notes:check`.
 - **One focused pull request.** No scope widening and no drive-by refactors.
   When a change regenerates `CrestShared/Resources/Localizable.xcstrings`,
   the regenerated catalog is part of that change. Edit `project.yml` and run
@@ -303,7 +303,7 @@ Windows Hello, it follows the platform.
 - [ ] Every address handed to another app is a `BrowserCopiedLink`.
 - [ ] No new windows, ad-hoc fills or modal notices; every menu item has an icon.
 - [ ] Tests only for silent-breaking contracts; probes removed.
-- [ ] One new release-note fragment, no version change, and `release_note_catalog.py --pull-request` passes.
+- [ ] One new release-note fragment, no version change, and `mise run notes:check` passes.
 - [ ] Pull request lists what ran, and both AI usage boxes are ticked.
 - [ ] Visual changes are shown in screenshots attached to the pull request.
 - [ ] Test copies of Crest are quit, unregistered and deleted.

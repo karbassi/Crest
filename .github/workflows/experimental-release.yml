@@ -456,7 +456,7 @@ jobs:
           test -d "$engine_root/Chromium.app"
 
           # The native core the UI framework links against, then the framework.
-          python3 .config/mise/lib/mac_core.py --output "$release_root/core"
+          python3 .config/mise/tasks/package/mac-core.py --output "$release_root/core"
           core_library="$release_root/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
           xcodebuild build \

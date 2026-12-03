@@ -6,7 +6,7 @@ runs:
   steps:
     - name: Check Swift formatting
       shell: bash
-      run: python3 .config/mise/lib/check-swift-format.py --all
+      run: python3 .config/mise/tasks/lint/swift.py --all
 
     - name: Compile the desktop comparison recorder
       shell: bash

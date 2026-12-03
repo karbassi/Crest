@@ -41,7 +41,7 @@ r/CrestBrowser and Discord.
 
 On Windows, tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, where every task but the native Windows ones runs.
 
-A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds the Python modules the tasks share and the scripts the bash tasks call, `.config/mise/publish/` the scripts that publish an engine or the content filter, which stay out of `mise run`, and `.config/mise/tests/` their tests. The engine and content filter keys hash some of the scripts in `.config/mise/lib/`, those `COMMON_INPUTS` in `chromium_engine.py` and `INPUT_NAMES` in `content_filter.py` name; `engine:workspace` and `filter` run them, so they are not tasks themselves. Any edit to one, even to a comment, changes its key and needs a new engine or filter published. They find the repository by its `CrestEngines/Chromium/source.lock.json`, not by how deep they sit, so moving one with its bytes unchanged needs only an entry in `MOVED_INPUTS` saying where it lives now, and keeps every key.
+A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds the Python modules the tasks share, which have no command line of their own (a task is theirs, as `version` is `crest_version.py`'s), the data they read, the engine and content filter scripts described below, and the scripts that can't be tasks: `xcode-task.sh`, which finds mise for Xcode's build phases, and the Swift recorder and Node snapshot tool `desktop:parity` and `desktop:snapshots` run. `.config/mise/publish/` holds the scripts that publish an engine or the content filter, which stay out of `mise run`, and `.config/mise/tests/` their tests. The engine and content filter keys hash some of the scripts in `.config/mise/lib/`, those `COMMON_INPUTS` in `chromium_engine.py` and `INPUT_NAMES` in `content_filter.py` name; `engine:workspace` and `filter` run them, so they are not tasks themselves. Any edit to one, even to a comment, changes its key and needs a new engine or filter published. They find the repository by its `CrestEngines/Chromium/source.lock.json`, not by how deep they sit, so moving one with its bytes unchanged needs only an entry in `MOVED_INPUTS` saying where it lives now, and keeps every key.
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
@@ -176,7 +176,7 @@ check enforces these rules on every pull request; run it locally after
 committing:
 
 ```sh
-python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main
+mise run notes:check
 ```
 
 Keep commits focused and use a Conventional Commit subject such as

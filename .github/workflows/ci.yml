@@ -39,7 +39,7 @@ jobs:
         run: |
           git diff --check
           .config/mise/tasks/lint/public-source.py
-          python3 .config/mise/lib/release_note_catalog.py
+          python3 .config/mise/tasks/notes.py
           .config/mise/tasks/audit/licenses.py
 
   # Pull requests never set the version. One that changes the apps adds its
@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
 
       - name: Check that the pull request keeps the version and adds its notes
-        run: python3 .config/mise/lib/release_note_catalog.py --pull-request HEAD^1
+        run: python3 .config/mise/tasks/notes.py --pull-request HEAD^1
 
   # Tests that need macOS tools, such as plutil, skip here. A macOS build job
   # runs the whole suite again on its runner.

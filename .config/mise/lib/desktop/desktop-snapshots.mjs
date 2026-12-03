@@ -12236,7 +12236,8 @@ class Cli {
     constructor(args) {
         this.args = args;
         const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-        const root = resolve(scriptDirectory, "..");
+        // This file is .config/mise/lib/desktop/desktop-snapshots.mjs.
+        const root = resolve(scriptDirectory, "../../../..");
         this.commands = [new CaptureCommand(root), new CompareCommand()];
     }
 
@@ -12250,8 +12251,8 @@ class Cli {
         if (!command) {
             throw new Error(
                 "Usage:\n" +
-                    "  node .config/mise/lib/desktop/desktop-snapshots.mjs capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
-                    "  node .config/mise/lib/desktop/desktop-snapshots.mjs compare <dir-a> <dir-b>",
+                    "  mise run desktop:snapshots capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
+                    "  mise run desktop:snapshots compare <dir-a> <dir-b>",
             );
         }
         return command.run(rest);

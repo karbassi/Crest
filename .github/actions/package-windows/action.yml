@@ -149,4 +149,4 @@ runs:
         $installer = "$env:RUNNER_TEMP/crest-windows/out/Installer-$env:ASSET_BASE-windows-x64.exe"
         $setup = Start-Process $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru -Wait
         if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
-        node .config/mise/lib/smoke-windows.mjs
+        node .github/actions/package-windows/smoke.mjs

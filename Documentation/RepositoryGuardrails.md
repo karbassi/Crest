@@ -16,7 +16,7 @@ For a branch or pull request, include every Swift file changed since a known bas
 mise run lint:swift --base main
 ```
 
-The task runs `.config/mise/lib/check-swift-format.py`, which only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
+The task, `.config/mise/tasks/lint/swift.py`, only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
 
 ## Versions
 
@@ -90,8 +90,8 @@ publish the core and the engine) need no fragment. Check a branch's committed
 changes, or the working notes, with:
 
 ```sh
-python3 .config/mise/lib/release_note_catalog.py --pull-request origin/main
-python3 .config/mise/lib/release_note_catalog.py
+mise run notes:check
+mise run notes
 ```
 
 `mise run version:convert-bump` turns a branch made under the earlier
