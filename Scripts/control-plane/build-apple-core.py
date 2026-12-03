@@ -50,6 +50,11 @@ def dotnet_environment():
                    if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
     # MSBuild runs the content filter fetch with the Python running this.
     environment["CrestPython"] = sys.executable
+    # The fetch builds the filter from source with rustup and cargo when its
+    # sources differ from the lock; Xcode's PATH lacks mise's.
+    tools = [mac_core.mise_tool_path(tool) for tool in ("rustup", "cargo")]
+    folders = list(dict.fromkeys(str(Path(tool).parent) for tool in tools if tool))
+    environment["PATH"] = os.pathsep.join(folders + [environment.get("PATH", "")])
     return environment
 
 

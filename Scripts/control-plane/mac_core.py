@@ -40,12 +40,17 @@ def has_pinned_sdk(dotnet) -> bool:
 def mise_dotnet_path():
     """The SDK global.json pins, as mise installed it, or None. A checkout
     mise doesn't trust yet says so, since its SDK is otherwise skipped."""
+    return mise_tool_path("dotnet", warn=True)
+
+
+def mise_tool_path(tool, warn=False):
+    """`tool` as the repository's mise configuration pins it, or None."""
     mise = next((p for p in (shutil.which("mise"), str(Path.home() / ".local/bin/mise"),
                              "/opt/homebrew/bin/mise") if p and Path(p).is_file()), None)
     if not mise:
         return None
-    result = subprocess.run([mise, "which", "dotnet"], cwd=REPOSITORY, capture_output=True, text=True)
-    if result.returncode != 0 and "trust" in result.stderr:
+    result = subprocess.run([mise, "which", tool], cwd=REPOSITORY, capture_output=True, text=True)
+    if warn and result.returncode != 0 and "trust" in result.stderr:
         print(f"warning: mise does not trust {REPOSITORY}; run `mise trust` there to build with its pinned SDK",
               file=sys.stderr)
     return result.stdout.strip() if result.returncode == 0 else None
