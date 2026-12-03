@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 #MISE description="Turn an older branch's version bump and per-version release notes into one release-note fragment"
+#MISE hide=true
 #USAGE flag "--base <ref>" default="origin/main" help="The branch the pull request merges into"
 #USAGE flag "--slug <slug>" help="The fragment's name (default the branch's first entry ID)"
 #USAGE flag "--repository-root <path>" help="The branch's checkout (default the current directory)"

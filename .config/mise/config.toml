@@ -2,12 +2,16 @@
 # then `mise run bootstrap`; `mise tasks` lists the rest, which mise finds in
 # .config/mise/tasks, one file each.
 
-min_version = "2026.9.0"
+# Task locks and tags need 2026.11.10.
+min_version = "2026.11.10"
 
 [settings]
 # global.json is the .NET pin for mise, the SDK and setup-dotnet alike. mise
 # reads it only from the directory it starts in, so it sits at the root.
 idiomatic_version_file_enable_tools = ["dotnet"]
+# A task with `sources` skips while they hold the same contents as at its
+# last run, so switching branches back and forth doesn't rerun it.
+task.source_freshness_hash_contents = true
 
 [hooks]
 # A fresh clone has no contract sources until something generates them.

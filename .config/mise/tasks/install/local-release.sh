@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="macOS: build, sign and install a local Release copy of Crest"
+#MISE confirm="Replace /Applications/Crest.app with a local Release build?"
 set -euo pipefail
 
 # Builds Crest's dual-engine Mac app the way the release workflow does, signs

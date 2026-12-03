@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #MISE description="macOS: script tests, bootstrap, then the macOS and iOS test suites"
 #MISE depends=["test:scripts", "bootstrap"]
+# One run at a time across worktrees: the suites share the Simulator.
+#MISE lock="crest-xcode-tests"
 set -euo pipefail
 [[ $OSTYPE == darwin* ]] || { echo "validate needs macOS and Xcode." >&2; exit 1; }
 

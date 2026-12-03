@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 #MISE description="Check that the scripts Xcode, MSBuild and the App Store archive guard run stay compatible with Python 3.9"
 #MISE tools={ python = "3.9.25" }
+#MISE tags=["check"]
 """Keep the scripts a build runs itself compatible with Python 3.9.
 
 Xcode build phases, MSBuild and the App Store archive workflow's guard run

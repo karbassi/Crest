@@ -39,7 +39,11 @@ def run(*command):
 
 link_skill()
 if sys.platform == "darwin":
-    run("xcodegen", "generate")
+    # XcodeGen's cache skips generating while project.yml and the files it
+    # names are unchanged. It doesn't notice a deleted project, so a missing
+    # one is generated in full.
+    cache = ["--use-cache"] if Path("Crest.xcodeproj/project.pbxproj").is_file() else []
+    run("xcodegen", "generate", *cache)
 else:
     print("Skipped: generating Crest.xcodeproj needs macOS.")
 run(sys.executable, "Scripts/crest_version.py", "check")
