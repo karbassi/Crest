@@ -31,6 +31,20 @@ CrestCore/**/obj/
 CrestCore/artifacts/
 CrestCore/native/ContentFilter/target/
 
+# The Xcode project XcodeGen writes from project.yml. Its package pins and
+# the Xcode Cloud workflow manifest stay tracked.
+/Crest.xcodeproj/*
+!/Crest.xcodeproj/project.xcworkspace/
+/Crest.xcodeproj/project.xcworkspace/*
+!/Crest.xcodeproj/project.xcworkspace/xcshareddata/
+/Crest.xcodeproj/project.xcworkspace/xcshareddata/*
+!/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+!/Crest.xcodeproj/xcshareddata/
+/Crest.xcodeproj/xcshareddata/*
+!/Crest.xcodeproj/xcshareddata/xcodecloud/
+
 # Contract sources the generator writes from CrestCore.Contracts. The engine
 # contract header stays tracked: the published Chromium engine is keyed on it.
 /CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs

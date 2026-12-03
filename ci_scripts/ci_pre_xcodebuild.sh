@@ -42,7 +42,7 @@ version_file="$repository_path/Config/Version.xcconfig"
 
 project_file="$repository_path/Crest.xcodeproj/project.pbxproj"
 [ -f "$project_file" ] \
-    || fail "Crest.xcodeproj/project.pbxproj is missing from the primary repository."
+    || fail "Crest.xcodeproj/project.pbxproj is missing; ci_post_clone.sh generates it."
 
 expected_build="${CI_BUILD_NUMBER:-}"
 case "$expected_build" in

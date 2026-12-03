@@ -90,16 +90,9 @@ checked_out_commit="$(git -C "$repository_path" rev-parse HEAD)"
 [ "$checked_out_commit" = "$cloud_commit" ] \
     || fail "Xcode Cloud reports commit $cloud_commit but checked out $checked_out_commit."
 
-scheme="$repository_path/Crest.xcodeproj/xcshareddata/xcschemes/${expected_scheme}.xcscheme"
-[ -f "$scheme" ] || fail "The shared ${expected_scheme} archive scheme is missing."
-
-CREST_VERSION_REPOSITORY_ROOT="$repository_path" \
-    "$repository_path/Scripts/check-version.sh" --static
-
-echo "Validated manual ${CI_PRODUCT_PLATFORM} archive for ${cloud_commit} from ${repository_url} with ${expected_scheme} on submission-supported Xcode ${xcode_version} (${xcode_build})."
-
-# The pinned .NET SDK, through the pinned mise, and the contract sources the
-# tracked Xcode project lists, which the repository does not track.
+# The pinned .NET SDK and XcodeGen, through the pinned mise. Installing
+# generates the contract sources; XcodeGen then writes the Xcode project,
+# which the repository does not track either.
 mise="$(command -v mise || true)"
 if [ -z "$mise" ]; then
     mise_version="v2026.12.1"
@@ -120,4 +113,13 @@ if [ -z "$mise" ]; then
 fi
 # Trusting persists, so the Xcode build's core phase finds the same SDK.
 "$mise" trust --quiet "$repository_path/.config/mise/config.toml"
-(cd "$repository_path" && "$mise" install dotnet && "$mise" run generate)
+(cd "$repository_path" && "$mise" install dotnet aqua:yonaskolb/XcodeGen && "$mise" exec -- xcodegen generate --quiet) \
+    || fail "Unable to install the pinned tools or generate the project."
+
+scheme="$repository_path/Crest.xcodeproj/xcshareddata/xcschemes/${expected_scheme}.xcscheme"
+[ -f "$scheme" ] || fail "The shared ${expected_scheme} archive scheme is missing."
+
+CREST_VERSION_REPOSITORY_ROOT="$repository_path" \
+    "$repository_path/Scripts/check-version.sh" --static
+
+echo "Validated manual ${CI_PRODUCT_PLATFORM} archive for ${cloud_commit} from ${repository_url} with ${expected_scheme} on submission-supported Xcode ${xcode_version} (${xcode_build})."

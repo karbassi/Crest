@@ -231,7 +231,7 @@ Windows Hello, it follows the platform.
 - **One focused pull request.** No scope widening and no drive-by refactors.
   When a change regenerates `CrestShared/Resources/Localizable.xcstrings`,
   the regenerated catalog is part of that change. Edit `project.yml` and run
-  `xcodegen generate`; never hand-edit the Xcode project.
+  `mise run bootstrap`; the Xcode project is generated and not tracked.
 - **Engine inputs need a maintainer.** Changes under
   `CrestEngines/Chromium` (patches, overlay, the host header, the
   control-plane prepare, apply, configure and build scripts) require a

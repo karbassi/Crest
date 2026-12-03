@@ -44,7 +44,7 @@ published Mac app also packages a prebuilt Chromium engine; see
 [`CrestEngines/Chromium/README.md`](CrestEngines/Chromium/README.md) before
 changing engine inputs.
 
-`project.yml` is authoritative. Do not hand-edit target membership or build settings only in Xcode, because the next project generation will replace those changes.
+`project.yml` is authoritative, and `Crest.xcodeproj` is generated from it and not tracked (only its `Package.resolved` and the Xcode Cloud manifest are). Do not change target membership or build settings in Xcode, because the next `mise run bootstrap` replaces those changes.
 
 ## Validation
 
