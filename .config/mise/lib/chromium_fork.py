@@ -73,6 +73,10 @@ LSREGISTER = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/Laun
               "/Support/lsregister")
 # Present while a tree is being moved to a new release in place.
 ADVANCING = "advancing.json"
+# Each installed host file's hash and timestamp, kept while the host is
+# reversed, so a reinstall that gives a file its old bytes gives it its old
+# timestamp too.
+HOST_TIMES = "host-times.json"
 # The free space a fresh source preparation requires.
 PREPARE_FREE_GIB = 50
 ARCHIVE = "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-{version}-lite.tar.xz"
@@ -303,6 +307,34 @@ def prune_sources(root, keep):
     return [directory.name for directory in stale]
 
 
+def remember_host_times(directory, source, inputs):
+    """Before Crest's host is reversed: the hash and timestamp of each file it installed.
+
+    Reversing the host and installing it again rewrites every file its patches
+    change, and many are headers most of Chromium includes. Ninja rebuilds by
+    timestamp, so without this a reinstall that gives the files the bytes they
+    had recompiles every source that includes one.
+    """
+    times = {name: {"sha256": sha256(source / name), "mtime": (source / name).stat().st_mtime_ns}
+             for name in inputs if (source / name).is_file() and not (source / name).is_symlink()}
+    write_json(directory / HOST_TIMES, times)
+
+
+def restore_host_times(directory, source):
+    """After Crest's host is installed: each file with the bytes it had takes its timestamp back; answers how many."""
+    record = directory / HOST_TIMES
+    if not record.exists():
+        return 0
+    restored = 0
+    for name, recorded in read_json(record).items():
+        path = source / name
+        if path.is_file() and not path.is_symlink() and sha256(path) == recorded["sha256"]:
+            os.utime(path, ns=(path.stat().st_atime_ns, recorded["mtime"]))
+            restored += 1
+    record.unlink()
+    return restored
+
+
 def restore_host_base(source, previous, desired):
     # A legacy build may already have installed the desired reviewed patch
     # without updating our marker. Accept that exact state, but no local edits.
@@ -359,6 +391,7 @@ class Workspace:
         if installed.exists():
             previous = read_json(installed)
             if previous["patch"] != patch:
+                remember_host_times(self.directory, self.source, previous["inputs"])
                 restore_host_base(self.source, previous, inputs)
             current_files = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix()
                              for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
@@ -369,6 +402,7 @@ class Workspace:
                         raise ValueError(f"Locally modified removed overlay: {name}")
                     destination.unlink()
         self.script("apply-chromium-host.py", "--source", self.source, "--apply")
+        restore_host_times(self.directory, self.source)
         overlay = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix(): sha256(p)
                    for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
         write_json(installed, {"patch": patch, "inputs": inputs, "overlay": overlay})
@@ -429,6 +463,8 @@ class Workspace:
             raise ValueError("The new source archive does not match the lock")
         write_json(self.directory / ADVANCING, {"from": self.lock["chromium"]["version"],
                                                 "to": target.lock["chromium"]["version"]})
+        # The next build installs the host again; the files it gives their old bytes keep their timestamps.
+        remember_host_times(self.directory, self.source, installed["inputs"])
         subprocess.run(["patch", "--batch", "--fuzz=0", "-R", "-p1", "-s"], cwd=self.source, text=True, check=True,
                        input=chromium_engine.reversed_patch(installed["patch"]))
         # Preparation puts the Mac toolchains and pinned tools at these paths; the

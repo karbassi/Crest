@@ -16,8 +16,8 @@ TASKS = Path(__file__).resolve().parents[1] / "tasks"
 sys.path.insert(0, str(TASKS.parent / "lib"))
 import chromium_fork
 from chromium_fork import (ADVANCING, ENGINE, Workspace, advance_obstacles, check_build_patches, prepare_update,
-                           prune_downloads, prune_sources, rebase_patches, refresh_host_inputs, restore_host_base,
-                           select_update, sha256, stable_milestone)
+                           prune_downloads, prune_sources, rebase_patches, refresh_host_inputs, remember_host_times,
+                           restore_host_base, restore_host_times, select_update, sha256, stable_milestone)
 from chromium_artifact import release_ready
 from chromium_engine import asset_name, host_patch
 
@@ -149,6 +149,28 @@ class WorkspaceTests(unittest.TestCase):
             (host / "Patches/privacy.patch").write_text(second + second)
             with self.assertRaises(ValueError):
                 host_patch(repo)
+
+    def test_reinstalling_the_host_keeps_the_timestamps_of_unchanged_files(self):
+        # Ninja rebuilds by timestamp: a host reversed and installed again must
+        # not make Chromium recompile every source that includes a file whose
+        # bytes came back the same, but must for one whose bytes changed.
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            source = directory / "src"
+            source.mkdir()
+            for name in ("same.h", "changed.h"):
+                (source / name).write_text("installed\n")
+                os.utime(source / name, ns=(1_000_000_000, 1_000_000_000))
+            remember_host_times(directory, source, {"same.h": {}, "changed.h": {}, "missing.h": {}})
+            (source / "same.h").write_text("reversed\n")
+            (source / "changed.h").write_text("reversed\n")
+            (source / "same.h").write_text("installed\n")
+            (source / "changed.h").write_text("installed again, differently\n")
+            self.assertEqual(restore_host_times(directory, source), 1)
+            self.assertEqual((source / "same.h").stat().st_mtime_ns, 1_000_000_000)
+            self.assertGreater((source / "changed.h").stat().st_mtime_ns, 1_000_000_000)
+            self.assertFalse((directory / "host-times.json").exists())
+            self.assertEqual(restore_host_times(directory, source), 0)
 
 
 class UpdatePlanTests(unittest.TestCase):
