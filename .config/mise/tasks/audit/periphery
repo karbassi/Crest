@@ -1,8 +1,9 @@
 #!/bin/zsh
+#MISE description="macOS: report unused Swift code with Periphery"
 set -euo pipefail
 
-script_repository_root="${0:A:h:h}"
-repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-$script_repository_root}"
+# This file is .config/mise/tasks/audit/periphery.
+repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-${0:A:h:h:h:h:h}}"
 periphery="${CREST_PERIPHERY:-}"
 
 if [[ -z "$periphery" ]]; then

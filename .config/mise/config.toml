@@ -1,5 +1,6 @@
 # Crest's pinned tools. Run `mise trust` and `mise install` once per clone,
-# then `mise run bootstrap`; `mise tasks` lists the rest, defined in tasks.toml.
+# then `mise run bootstrap`; `mise tasks` lists the rest, which mise finds in
+# .config/mise/tasks: one-line tasks in its TOML files, longer ones as files.
 
 min_version = "2026.9.0"
 
@@ -11,13 +12,6 @@ idiomatic_version_file_enable_tools = ["dotnet"]
 [hooks]
 # A fresh clone has no contract sources until something generates them.
 postinstall = "mise run generate"
-
-[task_config]
-includes = [
-  ".config/mise/tasks.toml",
-  ".config/mise/tasks-engine.toml",
-  ".config/mise/tasks-repository.toml",
-]
 
 [tools]
 node = "24.23.0"

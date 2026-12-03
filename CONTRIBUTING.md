@@ -31,7 +31,7 @@ r/CrestBrowser and Discord.
 3. From the repository root, run `mise trust`, then `mise install`.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
-`mise tasks` lists the other tasks, defined in `.config/mise/tasks.toml`.
+`mise tasks` lists the other tasks, defined in `.config/mise/tasks/`: one-line tasks in its TOML files, longer ones as their own bash or Python files. `Scripts/` keeps the code that CI, Xcode build phases, MSBuild and the tests also run.
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
@@ -58,7 +58,7 @@ For desktop interface changes, run `npm run typecheck` and `npm run build` in
 For repository-only changes, run `Scripts/check-architecture.py` and
 `mise run lint:swift`; use `mise run lint:swift -- --base main` to include committed branch
 changes in the formatting check.
-`Scripts/audit-periphery.sh` repeats the dead-code evidence audit across every
+`mise run audit:periphery` repeats the dead-code evidence audit across every
 app scheme and configuration when Periphery is installed. Its output never
 justifies deletion without reference, build, and test proof. See
 [`Documentation/RepositoryGuardrails.md`](Documentation/RepositoryGuardrails.md)

@@ -1,4 +1,5 @@
 #!/bin/zsh
+#MISE description="macOS: build, sign and install a local Release copy of Crest"
 set -euo pipefail
 
 # Builds Crest's dual-engine Mac app the way the release workflow does, signs
@@ -7,7 +8,8 @@ set -euo pipefail
 # inputs; set CREST_CHROMIUM_APP to a locally built Chromium.app to use that
 # instead.
 
-repository_root="${0:A:h:h}"
+# This file is .config/mise/tasks/install/local-release.
+repository_root="${0:A:h:h:h:h:h}"
 application_path="/Applications/Crest.app"
 repository="$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from repository import REPOSITORY; print(REPOSITORY)' "$repository_root/Scripts/control-plane")"
 # Crest signs as the team project.yml builds with.

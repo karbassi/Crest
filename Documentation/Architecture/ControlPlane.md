@@ -877,10 +877,10 @@ then `dotnet` in `PATH`, `~/.dotnet` or the standard macOS location, or
 
 For core-only development, run `mise run test:core` and `mise run lint:dotnet`. The C and C++ ABI
 checks, `CrestContracts/tests/native_abi.c` and `engine_abi.cc`, run against
-the published library. `Scripts/control-plane/build-experiment.sh
+the published library. `mise run build:experiment
 /absolute/new/path/CrestNativeCore.app` runs the managed and native checks and
-builds an isolated macOS app; `build-ios-experiment.sh` builds the iOS UI for
-Simulator the same way.
+builds an isolated macOS app; `mise run build:ios-experiment` builds the iOS UI
+for Simulator the same way.
 
 To review the normal Mac target without registering the installed app's
 identity, set `CREST_MAC_BUNDLE_IDENTIFIER` to a separate identifier and

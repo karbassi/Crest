@@ -1,0 +1,46 @@
+# Crest's everyday development tasks.
+#
+# A task here is one command, which mise runs from the repository root under
+# the platform's shell, so it works the same on macOS, Linux and Windows. A
+# task with more steps than that is its own file in this directory: bash for
+# the ones only macOS or Linux run, Python for the ones Windows runs too.
+
+# Contracts -----------------------------------------------------------------
+
+[generate]
+description = "Regenerate the contract codecs and models from CrestCore.Contracts"
+usage = 'flag "--check" help="Fail when a generated file is stale instead of writing it"'
+run = "dotnet run --project CrestCore/tools/CrestCore.Generator --nologo -- --root . {% if usage.check %}--check{% endif %}"
+
+# Checks --------------------------------------------------------------------
+
+["lint:swift"]
+description = "swift-format lint of the changed Swift files (Xcode's, or one on PATH); pass `--base REF`, `--all` or `-- PATH ...`"
+# Arguments after `mise run lint:swift --` reach the script as given, quoted.
+run = "python Scripts/check-swift-format.py"
+
+["test:core"]
+description = "Run the core's contract tests"
+dir = "{{ config_root }}/CrestCore"
+run = "dotnet test tests/CrestCore.Tests/CrestCore.Tests.csproj --nologo"
+
+["test:scripts"]
+description = "Run the Python script tests"
+# The tests commit and tag in throwaway repositories, which a signing
+# requirement in the person's own Git configuration would refuse.
+env = { GIT_CONFIG_COUNT = "2", GIT_CONFIG_KEY_0 = "commit.gpgsign", GIT_CONFIG_VALUE_0 = "false", GIT_CONFIG_KEY_1 = "tag.gpgsign", GIT_CONFIG_VALUE_1 = "false" }
+run = "python -m unittest discover -s Scripts/Tests"
+
+# Versions ------------------------------------------------------------------
+
+["version:show"]
+description = "Print the version git gives HEAD; pass `next` for the next commit on main, or `--at REF`"
+run = "python Scripts/crest_version.py"
+
+["version:check"]
+description = "Check Config/Version.xcconfig, its metadata and the release notes; on macOS also Xcode's build settings, unless `--static`"
+run = "python Scripts/crest_version.py check"
+
+["version:set"]
+description = "Open a new release line (maintainers), for example `mise run version:set -- --release 1.2.0`"
+run = "python Scripts/crest_version.py set"

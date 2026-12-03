@@ -347,7 +347,7 @@ Before the first upload:
 4. dispatch it again with `upload` on, then confirm in App Store Connect that the build appears under TestFlight with the version and build number in the run summary and finishes processing;
 5. dispatch `macos` once to confirm the Mac archive still builds.
 
-Retire Xcode Cloud only after a GitHub Actions upload has finished processing in App Store Connect. First disable the Xcode Cloud workflow in App Store Connect (Xcode Cloud › Manage Workflows), so it cannot upload builds with overlapping numbers. Then, in a single pull request, delete `ci_scripts/` and `Crest.xcodeproj/xcshareddata/xcodecloud/manifest.json` together with the `.gitignore` exception for that manifest and `Scripts/Tests/test_xcode_cloud_configuration.py`, moving that file's shared-scheme archive test into `Scripts/Tests/test_app_store_archive.py`. The same pull request removes the remaining references to Xcode Cloud and `ci_scripts/` in `Scripts/ci-changed-areas.py`, `Scripts/release_note_catalog.py`, `Scripts/check-python-compat.py`, `Scripts/crest_version.py`, `.config/mise/tasks-repository.toml`, `CONTRIBUTING.md`, `Documentation/RepositoryGuardrails.md` and this document.
+Retire Xcode Cloud only after a GitHub Actions upload has finished processing in App Store Connect. First disable the Xcode Cloud workflow in App Store Connect (Xcode Cloud › Manage Workflows), so it cannot upload builds with overlapping numbers. Then, in a single pull request, delete `ci_scripts/` and `Crest.xcodeproj/xcshareddata/xcodecloud/manifest.json` together with the `.gitignore` exception for that manifest and `Scripts/Tests/test_xcode_cloud_configuration.py`, moving that file's shared-scheme archive test into `Scripts/Tests/test_app_store_archive.py`. The same pull request removes the remaining references to Xcode Cloud and `ci_scripts/` in `Scripts/ci-changed-areas.py`, `Scripts/release_note_catalog.py`, `Scripts/check-python-compat.py`, `Scripts/crest_version.py`, `.config/mise/tasks/repository.toml`, `CONTRIBUTING.md`, `Documentation/RepositoryGuardrails.md` and this document.
 
 ## Local macOS iteration
 
@@ -355,7 +355,7 @@ Maintainers can build and install the dual-engine Release app, packaged the
 way the release workflow packages it, without publishing an update:
 
 ```bash
-Scripts/install-local-macos-release.sh
+mise run install:local-release
 ```
 
 The command requires Crest's Developer ID identity and provisioning profile in

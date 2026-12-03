@@ -1,9 +1,12 @@
 #!/bin/bash
+#MISE description="macOS: build the iOS core experiment"
+#USAGE arg "<app>" help="The absolute path of a new iOS Simulator CrestNativeCore.app to build"
 set -euo pipefail
+[[ $OSTYPE == darwin* ]] || { echo "build:ios-experiment needs macOS and Xcode." >&2; exit 1; }
 
-repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 if [[ $# -ne 1 || "$1" != /* || "$1" != *.app || -e "$1" ]]; then
-    echo "Usage: $0 /absolute/new/path/CrestNativeCore.app" >&2
+    echo "Usage: mise run build:ios-experiment /absolute/new/path/CrestNativeCore.app" >&2
     exit 2
 fi
 output_app="$1"
