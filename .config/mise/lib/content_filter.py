@@ -17,8 +17,6 @@ Each platform family (Apple, Windows, Linux) has an archive of its own under
 the same key, built on that family's own host: a Mac cannot link MSVC
 libraries and Windows cannot build Apple ones. `build` builds the family of
 the machine it runs on.
-
-It runs under the Python 3.9 that Xcode's build phases find.
 """
 import json
 from pathlib import Path

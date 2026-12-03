@@ -71,17 +71,12 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
-      # Python 3.9 is the one Xcode ships, which the scripts its builds run
-      # must keep working on.
       - uses: ./.github/actions/setup-mise
         with:
-          tools: python python@3.9.25
+          tools: python
 
       - name: Test retained script contracts
         run: mise run test:scripts
-
-      - name: Check the build scripts on Python 3.9
-        run: mise run lint:python39
 
   core:
     name: .NET core contracts and lint

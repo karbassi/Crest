@@ -6,9 +6,6 @@
     version.py [next] [--at REF] [--main REF] [--on-main]
     version.py check [--static]
     version.py set --release X.Y.Z
-
-The App Store archive guard runs this before mise, so it stays Python 3.9
-compatible (`mise run lint:python39`).
 """
 
 from __future__ import annotations

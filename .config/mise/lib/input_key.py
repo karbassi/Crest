@@ -6,8 +6,6 @@ the file lives now, so moving an input only updates its entry in the
 artifact's map of moved inputs and leaves the key, and the published
 artifact it names, as they were. An input's name is the path it had when it
 became an input.
-
-It runs under the Python 3.9 that Xcode's build phases find.
 """
 import hashlib
 from pathlib import Path

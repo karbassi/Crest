@@ -159,7 +159,6 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          python3 .config/mise/tasks/release/app-store-archive.py xcode
           release_root="$RUNNER_TEMP/crest-app-store"
           mkdir -p "$release_root"
           {
@@ -170,6 +169,10 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - uses: ./.github/actions/prepare-apple-build
+
+      - name: Check Xcode
+        shell: bash
+        run: mise run release:app-store-archive xcode
 
       # Xcode signs the archive for development and the export for
       # distribution, with automatic signing through the App Store Connect

@@ -5,8 +5,8 @@
 """Build the native core for an Xcode target, reusing that build's derived data.
 
 With `--contracts-only` it writes only the generated contract sources, for a
-target that compiles them without linking the core. It runs under the system
-Python 3.9 that Xcode's build phases find."""
+target that compiles them without linking the core. Xcode's build phases run
+it through Config/mise-run.sh."""
 
 import fcntl
 import hashlib
