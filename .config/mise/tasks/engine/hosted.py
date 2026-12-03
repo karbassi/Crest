@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-#MISE description="Maintainers: one stage of the Mac engine's build on GitHub's hosted macOS runners"
+#MISE description="Maintainers: one stage of the Mac engine's build on hosted macOS runners"
 #MISE hide=true
 #MISE raw_args=true
-"""One stage of the Mac engine's build on GitHub's hosted macOS runners.
+"""One stage of the Mac engine's build on hosted macOS runners.
 
 A hosted job may run for six hours and the engine takes longer, so
 `.github/workflows/chromium-engine-hosted.yml` builds it in a chain of jobs:
