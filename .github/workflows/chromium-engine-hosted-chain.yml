@@ -1,0 +1,190 @@
+name: Compile one engine architecture on hosted runners
+
+# One architecture's compile for chromium-engine-hosted.yml. A hosted macOS
+# job may run for six hours and the compile takes longer, so each job here
+# compiles until BUILD_MINUTES after it started, packs its output and hands it
+# to the next, which carries on where it stopped. The job that finishes packs
+# the finished output, which the merge job takes, and the jobs after it are
+# skipped. Add jobs if the last one is not enough.
+on:
+  workflow_call:
+    inputs:
+      cpu:
+        description: The architecture, as the engine's lock names it
+        required: true
+        type: string
+      source_sha:
+        description: The Crest commit the engine builds from
+        required: true
+        type: string
+    outputs:
+      artifact:
+        description: The artifact holding the finished output
+        value: ${{ jobs.finished.outputs.artifact }}
+
+permissions:
+  contents: read
+
+env:
+  # The build files name the workspace, so every job uses the same one.
+  CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
+  XCODE: /Applications/Xcode_26.5.app
+  CPU: ${{ inputs.cpu }}
+  # A job may run for 360 minutes; compiling stops after 300, which leaves
+  # time to pack and upload the output.
+  BUILD_MINUTES: "300"
+  LAST_PART: "08"
+
+jobs:
+  part-01:
+    name: Compile 1
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      PART: "01"
+      PREVIOUS: "00"
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+      artifact: ${{ steps.pack.outputs.artifact }}
+    steps: &compile
+      - name: Note when the job started
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-engine-runner
+        with:
+          xcode: ${{ env.XCODE }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-source
+          path: ${{ runner.temp }}/engine-source
+
+      - name: Unpack the source
+        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-source"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-${{ inputs.cpu }}-${{ env.PREVIOUS }}
+          path: ${{ runner.temp }}/engine-output
+
+      - name: Unpack the previous job's output
+        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-output"
+
+      - name: Compile
+        id: build
+        run: python .config/mise/tasks/engine/hosted.py build --cpu "$CPU" --until "$(( JOB_START + BUILD_MINUTES * 60 ))"
+
+      # Also once the compile finished: the merge job takes this output.
+      - name: Pack the output
+        id: pack
+        run: |
+          python .config/mise/tasks/engine/hosted.py pack "$CPU" "$RUNNER_TEMP/engine-output"
+          echo "artifact=engine-$CPU-$PART" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.pack.outputs.artifact }}
+          path: ${{ runner.temp }}/engine-output/
+          # Already compressed.
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Give up when no job is left
+        if: steps.build.outputs.status == 'running' && env.PART == env.LAST_PART
+        run: |
+          echo "::error::The $CPU compile is not done after $LAST_PART jobs. Add jobs to this workflow; its output is in the artifact engine-$CPU-$PART."
+          exit 1
+
+  part-02:
+    name: Compile 2
+    needs: part-01
+    if: needs.part-01.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "02", PREVIOUS: "01" }
+    outputs: &outputs
+      status: ${{ steps.build.outputs.status }}
+      artifact: ${{ steps.pack.outputs.artifact }}
+    steps: *compile
+
+  part-03:
+    name: Compile 3
+    needs: part-02
+    if: needs.part-02.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "03", PREVIOUS: "02" }
+    outputs: *outputs
+    steps: *compile
+
+  part-04:
+    name: Compile 4
+    needs: part-03
+    if: needs.part-03.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "04", PREVIOUS: "03" }
+    outputs: *outputs
+    steps: *compile
+
+  part-05:
+    name: Compile 5
+    needs: part-04
+    if: needs.part-04.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "05", PREVIOUS: "04" }
+    outputs: *outputs
+    steps: *compile
+
+  part-06:
+    name: Compile 6
+    needs: part-05
+    if: needs.part-05.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "06", PREVIOUS: "05" }
+    outputs: *outputs
+    steps: *compile
+
+  part-07:
+    name: Compile 7
+    needs: part-06
+    if: needs.part-06.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "07", PREVIOUS: "06" }
+    outputs: *outputs
+    steps: *compile
+
+  part-08:
+    name: Compile 8
+    needs: part-07
+    if: needs.part-07.outputs.status == 'running'
+    runs-on: macos-26
+    timeout-minutes: 360
+    env: { PART: "08", PREVIOUS: "07" }
+    outputs: *outputs
+    steps: *compile
+
+  finished:
+    name: Name the finished output
+    needs: [part-01, part-02, part-03, part-04, part-05, part-06, part-07, part-08]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && contains(needs.*.outputs.status, 'finished') }}
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+      - name: Name the artifact of the job that finished
+        id: name
+        env:
+          PARTS: ${{ toJSON(needs) }}
+        run: |
+          artifact="$(jq -r '[.[] | select(.outputs.status == "finished") | .outputs.artifact] | first' <<< "$PARTS")"
+          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
