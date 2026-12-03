@@ -4,25 +4,35 @@
 The core's builds run this, so a checkout without Rust builds the core:
 
 - For a published runtime it prints the static library Native AOT links. The
-  prebuilt archive of the runtime's family that the lock names is downloaded
-  once, checked against the lock's digests and kept in the cache.
+  prebuilt archive of the runtime's family for the lock's key is downloaded
+  once, checked against the `.sha256` manifest published beside it and the
+  build-provenance attestation the `Content filter` workflow made for it, and
+  kept in the cache.
 - For `host` it prints the dynamic library the core's tests load without
   Native AOT. On a Mac that library is linked from the verified macOS static
   library; elsewhere, such as CI's Linux runner or Windows, it is compiled from
   source.
 
-When the crate's sources no longer match the lock, the runtime's family has no
-archive for the lock's key yet, or CREST_CONTENT_FILTER_FROM_SOURCE is 1, the
-library is compiled from source instead, which needs Rust.
+When the crate's sources no longer match the lock, the key has no release yet,
+or CREST_CONTENT_FILTER_FROM_SOURCE is 1, the library is compiled from source
+instead, which needs Rust.
+
+The attestation is checked with `gh attestation verify` whenever an
+authenticated GitHub CLI is installed. Release builds set
+CREST_CONTENT_FILTER_ATTESTATION=require, so one that cannot check it stops;
+elsewhere, such as a contributor's Xcode build without `gh`, the manifest
+alone is checked and a note says so.
 """
 import argparse
 import contextlib
 import hashlib
 import http.client
 import io
+import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -36,10 +46,14 @@ from repository import REPOSITORY  # noqa: E402
 
 DOWNLOADS = "https://github.com/{repository}/releases/download/{tag}/{asset}"
 DOWNLOAD_ATTEMPTS = 5
+# The workflow whose attestation an archive must carry, in its repository.
+SIGNER_WORKFLOW = ".github/workflows/content-filter.yml"
+# What the cache records for a family once its archive is verified.
+VERIFIED = "verified.json"
 
 
 class Unpublished(Exception):
-    """The locked archive cannot be downloaded, as before a maintainer publishes it."""
+    """The key's archive cannot be downloaded, as before the Content filter workflow publishes it."""
 
 
 def verified(path: Path, digest: str) -> bool:
@@ -100,34 +114,68 @@ def exclusive(path: Path):
             yield
 
 
-def unpack(lock: dict, entry: dict, cache: Path, repository: str):
-    """Downloads the family's locked archive and keeps each member whose digest the lock records."""
-    url = DOWNLOADS.format(repository=repository, tag=content_filter.release_tag(lock["key"]), asset=entry["archive"])
-    print(f"Downloading the content filter {entry['archive']}", file=sys.stderr)
-    data = download(url)
-    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-        raise SystemExit(f"{entry['archive']} does not match the digest in {content_filter.LOCK}")
+def attestation_required() -> bool:
+    return os.environ.get("CREST_CONTENT_FILTER_ATTESTATION") == "require"
+
+
+def check_attestation(archive: Path, repository: str):
+    """Checks that the Content filter workflow of `repository` built `archive`."""
+    gh = shutil.which("gh")
+    signed_in = gh is not None and subprocess.run([gh, "auth", "status"], capture_output=True).returncode == 0
+    if not signed_in:
+        if attestation_required():
+            raise SystemExit(f"Cannot check the attestation of {archive.name}: an authenticated GitHub CLI is needed")
+        print(f"No authenticated GitHub CLI to check the attestation of {archive.name}; "
+              "checked its published manifest only", file=sys.stderr)
+        return
+    result = subprocess.run([gh, "attestation", "verify", str(archive), "--repo", repository,
+                             "--signer-workflow", f"{repository}/{SIGNER_WORKFLOW}"], capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit(f"{archive.name} has no attestation from {repository}'s Content filter workflow:\n"
+                         f"{(result.stderr or result.stdout).strip()}")
+
+
+def unpack(key: str, family: str, folder: Path, repository: str):
+    """Downloads the family's archive for `key`, checks it against its manifest
+    and attestation, and keeps every member with the digests it had."""
+    tag = content_filter.release_tag(key)
+    asset = content_filter.asset_name(key, family)
+    print(f"Downloading the content filter {asset}", file=sys.stderr)
+    manifest = download(DOWNLOADS.format(repository=repository, tag=tag,
+                                         asset=content_filter.checksum_name(key, family))).decode("utf-8")
+    data = download(DOWNLOADS.format(repository=repository, tag=tag, asset=asset))
+    digest = hashlib.sha256(data).hexdigest()
+    if manifest != content_filter.checksum_text(digest, asset):
+        raise SystemExit(f"{asset} does not match its published manifest")
+    folder.mkdir(parents=True, exist_ok=True)
+    archive = folder / asset
+    archive.write_bytes(data)
+    try:
+        check_attestation(archive, repository)
+    finally:
+        archive.unlink()
+    files = {}
     with zipfile.ZipFile(io.BytesIO(data)) as bundle:
-        for name, digest in entry["files"].items():
+        for name in bundle.namelist():
             contents = bundle.read(name)
-            if hashlib.sha256(contents).hexdigest() != digest:
-                raise SystemExit(f"{name} in {lock['archive']} does not match {content_filter.LOCK}")
-            target = cache / name
+            target = folder / name
             target.parent.mkdir(parents=True, exist_ok=True)
             pending = target.with_suffix(target.suffix + ".pending")
             pending.write_bytes(contents)
             pending.replace(target)
+            files[name] = hashlib.sha256(contents).hexdigest()
+    (folder / VERIFIED).write_text(json.dumps({"archive": digest, "files": files}, indent=2, sort_keys=True))
 
 
 def published_library(runtime: str, cache: Path, repository: str) -> Path:
-    lock = content_filter.read_lock()
-    entry = content_filter.family_archive(lock, content_filter.TARGETS[runtime][2])
-    if entry is None:
-        raise Unpublished(f"{content_filter.LOCK} has no {content_filter.TARGETS[runtime][2]} archive for its key")
-    folder = cache / lock["key"][:16]
+    key = content_filter.read_lock()["key"]
+    family = content_filter.TARGETS[runtime][2]
+    folder = cache / key[:16] / family
     library = folder / content_filter.member(runtime)
-    if not all(verified(folder / name, digest) for name, digest in entry["files"].items()):
-        unpack(lock, entry, folder, repository)
+    record = folder / VERIFIED
+    files = json.loads(record.read_text())["files"] if record.is_file() else {}
+    if not files or not all(verified(folder / name, digest) for name, digest in files.items()):
+        unpack(key, family, folder, repository)
     return library
 
 
@@ -175,7 +223,8 @@ def main():
     if not from_source and content_filter.read_lock()["key"] != content_filter.artifact_key():
         if content_filter.cargo() is None:
             raise SystemExit(f"The content filter's sources differ from {content_filter.LOCK} and no Rust "
-                             "toolchain is installed: install rustup, or ask a maintainer to publish it")
+                             "toolchain is installed: install rustup, or run `content_filter.py lock` if the "
+                             "lock is stale")
         print("The content filter's sources differ from the lock; compiling them", file=sys.stderr)
         from_source = True
 
@@ -193,15 +242,7 @@ def resolve(runtime: str, cache: Path, repository: str, from_source: bool) -> Pa
         if from_source or content_filter.cargo() is None:
             raise SystemExit(f"{error}\nThe content filter is not published yet; install rustup to compile it")
         print(f"{error}\nCompiling the content filter from source instead", file=sys.stderr)
-        library = located(runtime, cache, repository, True)
-        # The sources are the locked ones, so the build must be the locked library.
-        entry = content_filter.family_archive(content_filter.read_lock(), content_filter.TARGETS[runtime][2]) \
-            if runtime != "host" else None
-        expected = entry["files"].get(content_filter.member(runtime)) if entry else None
-        if expected and content_filter.sha256(library) != expected:
-            raise SystemExit(f"Compiling the locked sources gave a {runtime} library that differs from "
-                             f"{content_filter.LOCK}; refusing to use it")
-        return library
+        return located(runtime, cache, repository, True)
 
 
 def located(runtime: str, cache: Path, repository: str, from_source: bool) -> Path:
