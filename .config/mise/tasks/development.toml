@@ -1,9 +1,10 @@
 # Crest's everyday development tasks.
 #
 # A task here is one command, which mise runs from the repository root under
-# the platform's shell, so it works the same on macOS, Linux and Windows. A
-# task with more steps than that is its own file in this directory: bash for
-# the ones only macOS or Linux run, Python for the ones Windows runs too.
+# the platform's shell, so it works the same on macOS, Linux and native
+# Windows. A task with more steps is its own file in this directory: bash by
+# default (Git Bash on Windows), Python where the logic suits it better.
+# CONTRIBUTING.md has the rules.
 
 # Contracts -----------------------------------------------------------------
 

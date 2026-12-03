@@ -31,7 +31,13 @@ r/CrestBrowser and Discord.
 3. From the repository root, run `mise trust`, then `mise install`.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
-`mise tasks` lists the other tasks, defined in `.config/mise/tasks/`: one-line tasks in its TOML files, longer ones as their own bash or Python files. `Scripts/` keeps the code that CI, Xcode build phases, MSBuild and the tests also run.
+`mise tasks` lists the other tasks, defined in `.config/mise/tasks/`. A task's form follows what it does:
+
+- A task that is one command lives in one of the TOML files there. mise runs it under the platform's own shell, so it also works in native Windows; tasks that only native Windows can run, such as building the Windows engine or package, stay in this form.
+- A task with more steps is its own bash file, starting with `#!/usr/bin/env bash`. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`, and start a task that needs macOS with a check that says so.
+- A task whose logic suits Python more than a shell, such as `bootstrap.py`, is a Python file starting with `#!/usr/bin/env python`.
+
+On Windows, bash tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, and every task but the native Windows ones runs there.
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
