@@ -9,6 +9,8 @@ if ! command -v xcodegen >/dev/null 2>&1; then
   exit 1
 fi
 
+# XcodeGen lists the generated Swift contracts, so they must exist first.
+Scripts/control-plane/generate-contracts.sh
 xcodegen generate
 
 skill_link=".claude/skills/crest-contribution"

@@ -9,6 +9,7 @@
     "lint"
   ],
   "scripts": {
+    "prepare": "dotnet run --project ../../CrestCore/tools/CrestCore.Generator --nologo -- --root ../..",
     "dev": "npm run dev --workspace app",
     "build": "npm run build --workspace app",
     "typecheck": "tsc -b && npm run check --workspace app",

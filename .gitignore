@@ -31,6 +31,13 @@ CrestCore/**/obj/
 CrestCore/artifacts/
 CrestCore/native/ContentFilter/target/
 
+# Contract sources the generator writes from CrestCore.Contracts. The engine
+# contract header stays tracked: the published Chromium engine is keyed on it.
+/CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs
+/CrestShared/Infrastructure/Core/Generated/*.generated.swift
+/CrestContracts/include/crest_contracts.h
+/CrestDesktop/ui/packages/contracts/src/contracts.generated.ts
+
 # Desktop interface and development bridge products
 CrestDesktop/ui/**/node_modules/
 CrestDesktop/ui/**/dist/

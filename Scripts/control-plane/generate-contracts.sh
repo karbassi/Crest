@@ -8,4 +8,4 @@
 set -euo pipefail
 
 repository_root="${0:A:h:h:h}"
-dotnet run --project "$repository_root/CrestCore/tools/CrestCore.Generator" --nologo -- --root "$repository_root" "$@"
+"${CREST_DOTNET:-dotnet}" run --project "$repository_root/CrestCore/tools/CrestCore.Generator" --nologo -- --root "$repository_root" "$@"

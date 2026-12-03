@@ -15,7 +15,19 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CrestCore/CrestCore.csproj" />
+    <!-- The contract generator runs before every compile; its outputs are not
+         tracked. It builds for the host, whatever runtime this publishes for. -->
+    <ProjectReference Include="../../tools/CrestCore.Generator/CrestCore.Generator.csproj"
+        ReferenceOutputAssembly="false" OutputItemType="CrestContractGenerator"
+        GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;NativeLib" />
   </ItemGroup>
+  <Target Name="CrestGenerateContracts" AfterTargets="ResolveProjectReferences" BeforeTargets="CoreCompile">
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;@(CrestContractGenerator)&quot; --root &quot;$(MSBuildThisFileDirectory)../../..&quot;" />
+    <ItemGroup>
+      <Compile Remove="Generated/ContractCodec.g.cs" />
+      <Compile Include="Generated/ContractCodec.g.cs" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <!-- The session file uses the system SQLite: the library every Apple
          platform and Linux distribution ships, and on Windows the copy the OS
