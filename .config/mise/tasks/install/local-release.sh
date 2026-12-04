@@ -59,13 +59,7 @@ if [[ "$profile_found" != true ]]; then
   exit 1
 fi
 
-# The same lookup as the Xcode build's core phase (build/apple-core.py).
-dotnet="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import mac_core; print(mac_core.dotnet_path() or "")' \
-  "$repository_root/.config/mise/lib")"
-if [[ -z "$dotnet" ]]; then
-  echo "Install the SDK global.json pins: run \`mise install\`." >&2
-  exit 1
-fi
+command -v dotnet >/dev/null || { echo "Install the SDK global.json pins: run \`mise install\`." >&2; exit 1; }
 
 build_number="${CREST_LOCAL_BUILD_NUMBER:-}"
 if [[ -z "$build_number" && -d "$application_path" ]]; then
@@ -207,7 +201,7 @@ fi
 
 # --- Crest: the native core and interface framework, packaged with the
 # engine. ---
-CREST_DOTNET="$dotnet" python3 .config/mise/tasks/package/mac-core.py >/dev/null
+python3 .config/mise/tasks/package/mac-core.py >/dev/null
 core_library="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
 for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
 

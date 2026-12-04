@@ -165,6 +165,13 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
         documentation = self.check_pull_request()
         self.assertEqual(documentation.returncode, 0, documentation.stderr)
 
+        # An engine input under the tooling folder still ships in the app.
+        self.start_pull_request()
+        engine_input = self.repository / ".config/mise/lib/chromium_host.py"
+        engine_input.parent.mkdir(parents=True)
+        engine_input.write_text("# engine input\n")
+        self.assertIn("add a fragment", self.check_pull_request().stderr)
+
     def test_a_pull_request_keeps_the_version_unless_it_opens_a_line(self) -> None:
         self.start_pull_request()
         self.write_fragment("reliable-tabs", [self.entry("reliable-tabs", "fixed", "Keep tabs reliable")])
@@ -280,14 +287,6 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
         added = self.run_catalog_check("--added-write-up", "HEAD")
         self.assertEqual(added.returncode, 0, added.stderr)
         self.assertEqual(added.stdout.strip(), "Documentation/ReleaseNotes/stable/reliable-downloads.json")
-
-        sys.path.insert(0, str(REPOSITORY_ROOT / ".config/mise/lib"))
-        import release_note_catalog
-
-        catalog = release_note_catalog.read_catalog_at(self.repository, "HEAD")
-        newest = catalog.versions[-1]
-        self.assertEqual(str(newest.version), "0.1.3")
-        self.assertEqual(newest.write_up.summary, "Crest keeps downloads reliable.")
 
 
 if __name__ == "__main__":

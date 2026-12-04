@@ -26,10 +26,9 @@ permissions:
   contents: read
 
 jobs:
+  # Only a commit on main publishes a candidate; a branch's stays a draft.
   promote:
     name: Publish a merged engine candidate
-    # A call always names its commit; a push names none.
-    if: inputs.source_sha == ''
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 30
     permissions:
@@ -37,6 +36,7 @@ jobs:
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
       - name: Publish the candidate for main's engine key
         env:
@@ -45,10 +45,10 @@ jobs:
 
   inspect:
     name: Find matching published engine
+    needs: promote
+    # A call always names its commit; a push names none.
     if: inputs.source_sha != ''
     runs-on: blacksmith-4vcpu-ubuntu-2604
-    permissions:
-      contents: write
     outputs:
       ready: ${{ steps.engine.outputs.ready }}
     steps:
@@ -56,11 +56,6 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
-      # Only a commit on main publishes a candidate; a branch's stays a draft.
-      - name: Publish a merged engine candidate
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .config/mise/tasks/publish/engine.py --promote
       - name: Inspect engine release
         id: engine
         env:

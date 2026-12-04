@@ -9,10 +9,11 @@ publishes only the architectures its build asks for."""
 import argparse
 from pathlib import Path
 import platform
+import shutil
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from mac_core import REPOSITORY, RUNTIMES, dotnet_path, publish  # noqa: E402
+from mac_core import REPOSITORY, RUNTIMES, publish  # noqa: E402
 
 DEFAULT_OUTPUT = REPOSITORY / "CrestCore/artifacts/mac-core"
 
@@ -24,7 +25,7 @@ def main():
     args = parser.parse_args()
     if platform.system() != "Darwin":
         sys.exit("package:mac-core needs macOS.")
-    dotnet = dotnet_path()
+    dotnet = shutil.which("dotnet")
     if dotnet is None:
         sys.exit("Install the SDK global.json pins: run `mise install`")
     library = publish(dotnet, args.output.resolve(), tuple(args.architectures))

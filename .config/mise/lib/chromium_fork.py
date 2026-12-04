@@ -724,11 +724,11 @@ def published_engine(key, directory, repository):
     return browser
 
 
-def previous_engine(root, repo, repository=None):
+def previous_engine(root, repo):
     """The published engine whose profiles a new engine must open: the newest
-    stable release's of `repository` (default: the workflow's, else Crest's),
-    kept in the workspace. None when that is this engine."""
-    repository = repository or os.environ.get("GITHUB_REPOSITORY") or REPOSITORY
+    stable release's of the workflow's repository, else Crest's, kept in the
+    workspace. None when that is this engine."""
+    repository = os.environ.get("GITHUB_REPOSITORY") or REPOSITORY
     key = stable_engine_key(repo, repository)
     if key == chromium_engine.engine_key(repo):
         return None

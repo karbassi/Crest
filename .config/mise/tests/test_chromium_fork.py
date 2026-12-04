@@ -496,8 +496,9 @@ class StableEngineKeyTests(unittest.TestCase):
             # The newest stable release predates the move to .config/mise/lib.
             script = repo / "Scripts/control-plane/chromium_engine.py"
             script.parent.mkdir(parents=True)
-            script.write_bytes(b'import hashlib\nfrom pathlib import Path\nINPUTS = ("old-input.txt",)\n'
-                               b'def engine_key(repo):\n'
+            script.write_bytes(b'import hashlib\nfrom pathlib import Path\nHOST_INPUTS = {"mac-arm64": ()}\n'
+                               b'def inputs(host, repo):\n    return ("old-input.txt",)\n'
+                               b'def engine_key(repo, host):\n'
                                b'    return hashlib.sha256((Path(repo) / "old-input.txt").read_bytes()).hexdigest()\n')
             (repo / "old-input.txt").write_bytes(b"released\n")
             git("add", "-A")
@@ -527,7 +528,8 @@ class StableEngineKeyTests(unittest.TestCase):
             lib.mkdir(parents=True)
             (lib / "input_key.py").write_text('def released_key():\n    return "released"\n')
             (lib / "chromium_engine.py").write_text(
-                'from input_key import released_key\nINPUTS = ()\ndef engine_key(repo):\n    return released_key()\n')
+                'from input_key import released_key\nHOST_INPUTS = {"mac-arm64": ()}\n'
+                'def inputs(host, repo):\n    return ()\ndef engine_key(repo, host):\n    return released_key()\n')
             git("add", "-A")
             git("commit", "-qm", "Release")
             git("tag", "v0.1.0")

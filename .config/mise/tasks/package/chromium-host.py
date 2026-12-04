@@ -20,8 +20,6 @@ from chromium_engine import ENGINE_HELPER_KINDS, ENGINE_HELPER_NAME, unknown_eng
 import chromium_engine  # noqa: E402
 import chromium_fork  # noqa: E402
 
-REPOSITORY = "crest-browser/Crest"
-
 
 # Chromium's browser-process device access (chrome/app/app-entitlements.plist);
 # Crest's own entitlements are applied over these.
@@ -130,7 +128,7 @@ def require_package_opens_previous_profiles(output, identity, repo):
     """Require the signed package's engine to open, unchanged, a profile the
     newest stable release's engine made in Crest's folder: still signed in to
     a local site, with no tracked setting reset."""
-    repository = os.environ.get("GITHUB_REPOSITORY") or REPOSITORY
+    repository = os.environ.get("GITHUB_REPOSITORY") or chromium_fork.REPOSITORY
     key = chromium_fork.stable_engine_key(repo, repository)
     if key == chromium_engine.engine_key(repo):
         print("This is the stable release's engine; there is no earlier profile to open.")

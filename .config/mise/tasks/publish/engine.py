@@ -94,7 +94,7 @@ def main():
 
 
 def publish(args):
-    repo = Path(__file__).resolve().parents[4]
+    repo = chromium_engine.REPO
     source = args.source.resolve()
     host = args.host
     mac = host == chromium_engine.MAC
@@ -149,9 +149,7 @@ def publish(args):
             raise SystemExit(f"Unknown engine helpers {unknown}: add each to ENGINE_HELPER_KINDS in chromium_engine.py")
     else:
         runtime = windows_engine_files(repo, source / HOST_OUTPUT)
-    existing = subprocess.run(["gh", "release", "view", tag, "--repo", args.repository, "--json", "assets,isDraft,body"],
-                              capture_output=True, text=True)
-    release = json.loads(existing.stdout) if existing.returncode == 0 else None
+    release = release_details(args.repository, tag)
     if release and not release["isDraft"]:
         names = {item["name"] for item in release["assets"]}
         if {asset, f"{asset}.sha256"} <= names and key in release["body"]:
@@ -162,9 +160,8 @@ def publish(args):
         raise SystemExit("Published engine release is incomplete or has a different full key; refusing to overwrite it")
     if args.candidate:
         tag = candidate
-        existing = subprocess.run(["gh", "release", "view", tag, "--repo", args.repository, "--json", "isDraft"],
-                                  capture_output=True, text=True)
-        if existing.returncode == 0 and not json.loads(existing.stdout)["isDraft"]:
+        existing = release_details(args.repository, tag)
+        if existing and not existing["isDraft"]:
             raise SystemExit(f"{tag} is published; a candidate must stay a draft")
 
     with tempfile.TemporaryDirectory(prefix="crest-engine-") as temporary:
@@ -249,7 +246,6 @@ def host_configuration_matches(source, lock, host):
 def windows_engine_files(repo, output):
     """The engine's runtime files in `output`, picked as Crest's Windows
     package picks them, so the published engine holds what Setup installs."""
-    sys.path.insert(0, str(repo / ".config/mise/lib"))
     specification = importlib.util.spec_from_file_location("package_windows", repo / ".config/mise/tasks/package/windows.py")
     packaging = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(packaging)
@@ -303,7 +299,7 @@ def verified_candidate(repository, candidate, key):
 def promote(repository, dry_run=False):
     """Publishes the checkout's Mac engine from its draft candidate, once the
     candidate's update is merged into main."""
-    repo = Path(__file__).resolve().parents[4]
+    repo = chromium_engine.REPO
     key = chromium_engine.engine_key(repo, chromium_engine.MAC)
     tag, candidate = chromium_engine.release_tag(key), candidate_tag(key)
     published = release_details(repository, tag)
@@ -343,9 +339,8 @@ def promote(repository, dry_run=False):
 
 def remove_candidate(repository, candidate):
     """Delete the engine's draft candidate, now that the engine is published."""
-    found = subprocess.run(["gh", "release", "view", candidate, "--repo", repository, "--json", "isDraft"],
-                           capture_output=True, text=True)
-    if found.returncode == 0 and json.loads(found.stdout)["isDraft"]:
+    found = release_details(repository, candidate)
+    if found and found["isDraft"]:
         run("gh", "release", "delete", candidate, "--repo", repository, "--yes")
         print(f"Removed the draft candidate {candidate}.")
 

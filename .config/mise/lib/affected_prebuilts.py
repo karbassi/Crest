@@ -59,20 +59,13 @@ root = Path(sys.argv[1]); sys.path[:0] = [str(root / folder) for folder in {SCRI
 ENGINE_INPUTS = PREAMBLE + """
 import chromium_engine as engine
 host = sys.argv[2]
-# The earliest scripts predate hosts and key only the Mac's engine.
-hosts = getattr(engine, "HOST_INPUTS", None) or {getattr(engine, "MAC", "mac-arm64"): ()}
-if host not in hosts:
+if host not in engine.HOST_INPUTS:
     raise SystemExit(1)
-if hasattr(engine, "input_paths"):
-    paths = engine.input_paths(host, root)
-else:
-    paths = engine.inputs(host, root) if hasattr(engine, "inputs") else engine.INPUTS
-print(json.dumps(list(paths)))
+print(json.dumps(list(engine.inputs(host, root))))
 """
 ENGINE_KEY = PREAMBLE + """
 import chromium_engine as engine
-host = sys.argv[2]
-print(engine.engine_key(root, host) if hasattr(engine, "HOST_INPUTS") else engine.engine_key(root))
+print(engine.engine_key(root, sys.argv[2]))
 """
 FILTER_INPUTS = PREAMBLE + """
 import content_filter

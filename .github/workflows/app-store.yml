@@ -2,9 +2,9 @@ name: App Store archive
 run-name: App Store • ${{ inputs.platform }} • ${{ github.ref_name }}
 
 # Archives Crest for App Store Connect and uploads the iPhone and iPad build
-# to TestFlight. It replaced the Xcode Cloud workflow and keeps its guards:
-# Crest's own repository, a submission-supported Xcode, the exact commit, and
-# an archive whose version is the one git gives it. Every Stable release calls
+# to TestFlight. It refuses anything but Crest's own repository, a
+# submission-supported Xcode, the exact commit, and an archive whose version
+# is the one git gives it. Every Stable release calls
 # it once the Mac app is published, and a reviewer of the app-store
 # environment approves the upload. A maintainer can also start it by hand.
 # Submitting a build for review stays a step in App Store Connect.

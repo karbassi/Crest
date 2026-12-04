@@ -25,13 +25,12 @@ jobs:
           languages: swift
           build-mode: manual
 
-      - uses: ./.github/actions/setup-mise
+      - uses: ./.github/actions/prepare-apple-build
 
       - name: Build analyzed target
         env:
           CREST_ISOLATED_SESSION: "1"
         run: |
-          mise run bootstrap
           xcodebuild build \
             -project Crest.xcodeproj \
             -scheme Crest \

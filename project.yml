@@ -249,7 +249,7 @@ targets:
     # apart from it, so it writes them itself.
     preBuildScripts:
       - name: Generate contract sources
-        script: '"$SRCROOT/Config/mise-run.sh" build:apple-core --contracts-only'
+        script: '"$SRCROOT/Config/mise-run.sh" generate'
         basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Embed portable control plane
@@ -412,7 +412,7 @@ targets:
     # apart from it, so it writes them itself.
     preBuildScripts:
       - name: Generate contract sources
-        script: '"$SRCROOT/Config/mise-run.sh" build:apple-core --contracts-only'
+        script: '"$SRCROOT/Config/mise-run.sh" generate'
         basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Embed portable control plane

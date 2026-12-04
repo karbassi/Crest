@@ -137,8 +137,10 @@ jobs:
           # A Stable release is this commit's version alone, so it never does.
           pull_request=""
           newer=""
-          if [[ -n "$merge" && "${STABLE:-}" != true ]]; then
+          if [[ -n "$merge" ]]; then
             read -r pull_request merged_at <<< "$merge"
+          fi
+          if [[ -n "$merge" && "${STABLE:-}" != true ]]; then
             recent="$RUNNER_TEMP/crest-recent-pull-requests.json"
             retry_github fetch_pull_requests \
               "pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" "$recent"
@@ -149,9 +151,6 @@ jobs:
             )"
           fi
 
-          if [[ -n "$merge" && -z "$pull_request" ]]; then
-            read -r pull_request merged_at <<< "$merge"
-          fi
           if [[ -n "$newer" ]]; then
             message="#${newer} merged into main after #${pull_request}, so its run publishes both."
             pull_request=""

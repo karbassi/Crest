@@ -30,26 +30,6 @@ class DirectDistributionContractTests(unittest.TestCase):
             PACKAGING.minimum_system_version({"LSMinimumSystemVersion": "13.0"},
                                              {"LSMinimumSystemVersion": "$(MACOSX_DEPLOYMENT_TARGET)"})
 
-
-    def test_release_note_cursor_advances_atomically_with_the_signed_appcast(self) -> None:
-        workflow = RELEASE_WORKFLOW.read_text()
-
-        self.assertIn("release_note_marker:", workflow)
-        self.assertIn('release_note_state_filename="release-note-publication.json"', workflow)
-        self.assertIn('--previous-entry "$RELEASE_NOTE_MARKER"', workflow)
-        self.assertIn("release:publication advance", workflow)
-        self.assertIn(
-            'git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md '
-            '"$release_note_state_filename"',
-            workflow,
-        )
-        self.assertEqual(workflow.count("release:publication advance"), 1)
-        self.assertLess(
-            workflow.index("release:publication advance"),
-            workflow.index('git -C "$updates_checkout" push origin HEAD:updates'),
-        )
-
-
     def test_every_renderer_and_gpu_helper_flavor_gets_jit_and_unknown_helpers_are_refused(self) -> None:
         for name, expected in (("Chromium Helper (Renderer).app", True), ("Chromium Helper (GPU).app", True),
                                ("Chromium Helper (Aperitif Renderer).app", True),

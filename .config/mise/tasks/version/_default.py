@@ -1,32 +1,21 @@
 #!/usr/bin/env python
 #MISE description="Print the version git gives HEAD; `next` for the next commit on main, `--at REF`, `check [--static]`, or `set --release X.Y.Z` (maintainers)"
 #MISE raw_args=true
-"""Crest's version from git: show it, check its metadata, or open a release line.
-
-    version.py [next] [--at REF] [--main REF] [--on-main]
-    version.py check [--static]
-    version.py set --release X.Y.Z
-"""
 
 from __future__ import annotations
 
 import argparse
-import os
 import pathlib
 import plistlib
 import re
 import subprocess
 import sys
-import tempfile
-from typing import NoReturn
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 import crest_version  # noqa: E402
 from crest_version import VERSION, VERSION_FILE_PATH, Version, VersionError, place  # noqa: E402
 
-SCRIPT_ROOT = pathlib.Path(__file__).resolve().parents[4]
-# Command-line misuse exits with EX_USAGE.
-USAGE_STATUS = 64
+RELEASE_NOTES_CHECK = pathlib.Path(__file__).resolve().parents[1] / "notes/_default.py"
 
 
 class ReportedFailure(Exception):
@@ -56,7 +45,6 @@ class VersionMetadata:
     MARKETING_VALUE = re.compile(r"(\s*MARKETING_VERSION\s*=\s*)(\S+)\s*")
     BUILD_SETTING = re.compile(r"\s*CURRENT_PROJECT_VERSION\s*=")
     BUILD_FALLBACK = re.compile(r'\s+CURRENT_PROJECT_VERSION:\s+"1"\s*')
-    RELEASE_NOTES_CHECK = SCRIPT_ROOT / ".config/mise/tasks/notes/_default.py"
 
     def __init__(self, repository_root: pathlib.Path) -> None:
         self.repository_root = repository_root
@@ -78,8 +66,6 @@ class VersionMetadata:
             raise VersionError("Config/Version.xcconfig is missing.")
         if not self.project_file.is_file():
             raise VersionError("project.yml is missing.")
-        if not self.RELEASE_NOTES_CHECK.is_file():
-            raise VersionError(".config/mise/tasks/notes/_default.py is missing.")
 
         lines = self.version_file.read_text(encoding="utf-8").splitlines()
         if sum(1 for line in lines if not self.COMMENT_OR_BLANK.fullmatch(line)) != 1:
@@ -97,7 +83,7 @@ class VersionMetadata:
         anchor = Version.parse(anchor_text)
 
         catalog = subprocess.run(
-            [sys.executable, str(self.RELEASE_NOTES_CHECK), "--repository-root", str(self.repository_root)],
+            [sys.executable, str(RELEASE_NOTES_CHECK), "--repository-root", str(self.repository_root)],
             check=False,
             stdout=subprocess.DEVNULL if quiet else None,
         )
@@ -208,7 +194,7 @@ class VersionMetadata:
         current = Version.parse(self.anchor_text())
 
         if requested_text is None or VERSION.fullmatch(requested_text) is None:
-            set_usage()
+            raise VersionError("usage: mise run version set --release X.Y.Z")
         requested = Version.parse(requested_text)
         if requested <= current:
             print(f"error: {requested} must be greater than the anchor version {current}.", file=sys.stderr)
@@ -227,86 +213,41 @@ class VersionMetadata:
             else line
             for line in original.decode("utf-8").split("\n")
         )
-        self.replace_version_file(updated.encode("utf-8"))
+        self.version_file.write_bytes(updated.encode("utf-8"))
         try:
             self.check(static=False)
         except (VersionError, ReportedFailure) as error:
-            self.replace_version_file(original)
+            self.version_file.write_bytes(original)
             if isinstance(error, VersionError):
                 print(f"error: {error}", file=sys.stderr)
             print(f"error: version validation failed; restored {current}.", file=sys.stderr)
             return 1
         except BaseException:
-            self.replace_version_file(original)
+            self.version_file.write_bytes(original)
             raise
 
         print(f"Opened the Crest {requested.line} release line at {requested}.")
         return 0
 
-    def replace_version_file(self, contents: bytes) -> None:
-        descriptor, temporary = tempfile.mkstemp(dir=self.version_file.parent, prefix=f"{self.version_file.name}.")
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(contents)
-            os.chmod(temporary, self.version_file.stat().st_mode & 0o7777)
-            os.replace(temporary, self.version_file)
-        except BaseException:
-            pathlib.Path(temporary).unlink(missing_ok=True)
-            raise
 
-
-def set_usage() -> NoReturn:
-    print("Usage: mise run version set --release X.Y.Z", file=sys.stderr)
-    raise SystemExit(USAGE_STATUS)
-
-
-class ArgumentParser(argparse.ArgumentParser):
-    """Exits with EX_USAGE on misuse, as Crest's other checks do."""
-
-    def error(self, message: str) -> NoReturn:
-        self.print_usage(sys.stderr)
-        print(f"{self.prog}: error: {message}", file=sys.stderr)
-        raise SystemExit(USAGE_STATUS)
-
-
-def parse_arguments() -> argparse.Namespace:
-    parser = ArgumentParser(description=crest_version.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main() -> int:
+    parser = argparse.ArgumentParser(description=crest_version.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", nargs="?", choices=("next", "check", "set"))
-    parser.add_argument(
-        "--repository-root",
-        type=pathlib.Path,
-        help="the checkout; defaults to the working directory, or for check and set to "
-        "CREST_VERSION_REPOSITORY_ROOT, then this script's checkout",
-    )
+    parser.add_argument("--repository-root", type=pathlib.Path, default=pathlib.Path.cwd(), help="the checkout")
     parser.add_argument("--at", default="HEAD", metavar="REF")
     parser.add_argument("--main", metavar="REF", help="main's ref; defaults to origin/main, then main")
     parser.add_argument("--on-main", action="store_true", help="fail unless REF is on main's first-parent history")
     parser.add_argument("--static", action="store_true", help="check: skip resolving the Xcode build settings")
     parser.add_argument("--release", metavar="X.Y.Z", help="set: the anchor version of the new release line")
     arguments = parser.parse_args()
-    if arguments.static and arguments.command != "check":
-        parser.error("--static applies only to check")
-    if arguments.release is not None and arguments.command != "set":
-        parser.error("--release applies only to set")
-    return arguments
-
-
-def metadata_root(arguments: argparse.Namespace) -> pathlib.Path:
-    if arguments.repository_root is not None:
-        return arguments.repository_root
-    return pathlib.Path(os.environ.get("CREST_VERSION_REPOSITORY_ROOT") or SCRIPT_ROOT)
-
-
-def main() -> int:
-    arguments = parse_arguments()
     try:
         if arguments.command == "check":
-            VersionMetadata(metadata_root(arguments)).check(arguments.static)
+            VersionMetadata(arguments.repository_root).check(arguments.static)
             return 0
         if arguments.command == "set":
-            return VersionMetadata(metadata_root(arguments)).open_release_line(arguments.release)
+            return VersionMetadata(arguments.repository_root).open_release_line(arguments.release)
 
-        placement = place(arguments.repository_root or pathlib.Path.cwd(), arguments.at, arguments.main)
+        placement = place(arguments.repository_root, arguments.at, arguments.main)
         if arguments.on_main and not placement.on_main:
             raise VersionError(f"{arguments.at} is not on main's first-parent history")
         print(placement.next if arguments.command == "next" else placement.version)

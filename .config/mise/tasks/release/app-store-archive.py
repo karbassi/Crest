@@ -25,6 +25,8 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+import crest_version  # noqa: E402
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
 BUNDLE_IDENTIFIER = "com.pauldavis.crest"
@@ -54,13 +56,12 @@ def check_xcode(repository_root: pathlib.Path) -> str:
     lines = subprocess.run(
         ["xcodebuild", "-version"], capture_output=True, text=True, check=True,
     ).stdout.splitlines()
-    version_match = re.fullmatch(r"Xcode ([0-9]+)(?:\.[0-9]+)*", lines[0].strip()) if lines else None
+    version_match = re.fullmatch(r"Xcode (([0-9]+)(?:\.[0-9]+)*)", lines[0].strip()) if lines else None
     build_match = re.fullmatch(r"Build version (\S+)", lines[1].strip()) if len(lines) > 1 else None
     if version_match is None or build_match is None:
         raise GuardError(f"Unable to read the Xcode version from {lines!r}.")
-    version = lines[0].split()[1]
-    build = build_match[1]
-    if int(version_match[1]) < required_major:
+    version, build = version_match[1], build_match[1]
+    if int(version_match[2]) < required_major:
         raise GuardError(f"Crest requires Xcode {required_major} or newer; this runner selected {version}.")
     if build[-1].isalpha() and build not in SUBMISSION_PRERELEASE_BUILDS:
         raise GuardError(
@@ -71,14 +72,10 @@ def check_xcode(repository_root: pathlib.Path) -> str:
 
 
 def commit_version(repository_root: pathlib.Path) -> str:
-    result = subprocess.run(
-        [sys.executable, str(REPOSITORY_ROOT / ".config/mise/tasks/version/_default.py"),
-         "--repository-root", str(repository_root)],
-        capture_output=True, text=True, check=False,
-    )
-    if result.returncode != 0:
-        raise GuardError(f"Unable to compute Crest's version for this commit: {result.stderr.strip()}")
-    return result.stdout.strip()
+    try:
+        return str(crest_version.place(repository_root).version)
+    except crest_version.VersionError as error:
+        raise GuardError(f"Unable to compute Crest's version for this commit: {error}") from None
 
 
 def read_plist(path: pathlib.Path, description: str) -> dict:

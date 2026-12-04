@@ -325,15 +325,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: ./.github/actions/setup-mise
-
-      - name: Prepare release source
-        run: mise run bootstrap
+      - uses: ./.github/actions/prepare-apple-build
 
       - name: Build, sign, and notarize
         shell: zsh {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
@@ -576,7 +572,6 @@ jobs:
       - name: Create GitHub Release
         shell: zsh {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           CREATE_TAG: ${{ needs.preflight.outputs.create_tag }}
           PREVIOUS_COMMIT: ${{ needs.preflight.outputs.previous_commit }}
           RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
@@ -680,7 +675,6 @@ jobs:
       - name: Publish signed Sparkle appcast
         shell: zsh {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
           RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
           RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}

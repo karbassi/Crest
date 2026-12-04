@@ -21,6 +21,14 @@ runs:
       shell: pwsh
       run: Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\bin"
 
+    # Otherwise the postinstall hook's `mise run generate`, and any later
+    # `mise run`, would install every pinned tool. Such jobs get their
+    # generated sources from the core's build or npm's prepare.
+    - name: Install only the requested tools
+      if: inputs.tools != ''
+      shell: bash
+      run: printf 'MISE_NO_HOOKS=1\nMISE_TASK_RUN_AUTO_INSTALL=false\n' >> "$GITHUB_ENV"
+
     - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       with:
         version: 2026.12.1

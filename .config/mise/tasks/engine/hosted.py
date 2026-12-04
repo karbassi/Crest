@@ -16,7 +16,7 @@ workspace path, $CREST_CHROMIUM_WORKSPACE, because the build files name it.
   build --cpu C --until T compile C's output until the epoch second T
   pack WHAT DIRECTORY     pack the source, or one architecture's output, into DIRECTORY
   unpack DIRECTORY        unpack what `pack` made
-  merge [--releases R]    merge the universal engine and smoke-test it against R's newest stable engine
+  merge                   merge the universal engine and smoke-test it against the newest stable one
   source                  print the prepared source directory
 
 Ninja stops cleanly on SIGTERM and removes what it was writing, so a stopped
@@ -26,7 +26,6 @@ and the SDK the build compiles against is copied into the workspace once and
 travels with the source, since each runner image installs Xcode afresh.
 """
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import platform
@@ -38,8 +37,8 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
-from chromium_fork import (REPO, REPOSITORY, Workspace, previous_engine, read_json, require_crest_launch,  # noqa: E402
-                           smoke_engine, universal_engine)
+from chromium_fork import (REPO, Workspace, previous_engine, read_json, require_crest_launch, run,  # noqa: E402
+                           sha256, smoke_engine, universal_engine)
 
 PART_SIZE = "1024m"
 CHECKSUMS = "SHA256SUMS"
@@ -48,10 +47,6 @@ CHECKSUMS = "SHA256SUMS"
 MINIMUM_BUILD_SECONDS = 600
 # Folders the workspace keeps that no later job reads.
 UNPACKED = ("downloads", "scratch", "engines")
-
-
-def run(*command, **kwargs):
-    return subprocess.run([str(part) for part in command], check=True, text=True, **kwargs)
 
 
 def workspace():
@@ -136,10 +131,11 @@ def prepare_runner(args):
 def fetch(args):
     tree = workspace()
     tree.root.mkdir(parents=True, exist_ok=True)
-    sdk = tree.root / "sdk" / engine_sdk(args.xcode.resolve(), tree.lock).name
+    installed = engine_sdk(args.xcode.resolve(), tree.lock)
+    sdk = tree.root / "sdk" / installed.name
     if not sdk.exists():
         sdk.parent.mkdir(parents=True, exist_ok=True)
-        run("ditto", engine_sdk(args.xcode.resolve(), tree.lock), sdk)
+        run("ditto", installed, sdk)
     tree.prepare()
     disk("Prepared")
     tree.apply_host()
@@ -180,7 +176,7 @@ def build(args):
     disk("Done")
     if code:
         raise SystemExit(f"The {args.cpu} build failed with exit code {code}")
-    plan = run(ninja(), "-C", tree.source / destination, "-n", "chrome", capture_output=True).stdout
+    plan = run(ninja(), "-C", tree.source / destination, "-n", "chrome", capture=True)
     if "no work to do" not in plan:
         raise SystemExit(f"Ninja finished, yet {destination} still has work to do")
     output("status", "finished")
@@ -213,15 +209,10 @@ def pack(args):
     zstd.stdout.close()
     if split.wait() or zstd.wait() or tar.wait():
         raise SystemExit(f"Packing {args.what} failed")
-    sums = [f"{digest(part)}  {part.name}" for part in sorted(directory.glob("part-*"))]
+    sums = [f"{sha256(part)}  {part.name}" for part in sorted(directory.glob("part-*"))]
     (directory / CHECKSUMS).write_text("\n".join(sums) + "\n", encoding="utf-8")
     size = sum(part.stat().st_size for part in directory.glob("part-*"))
     print(f"Packed {args.what} into {len(sums)} parts, {size // 1024**2} MiB")
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def unpack(args):
@@ -236,7 +227,7 @@ def unpack(args):
     if sorted(part.name for part in parts) != sorted(expected):
         raise SystemExit(f"{directory} does not hold the parts its checksums name")
     for part in parts:
-        if digest(part) != expected[part.name]:
+        if sha256(part) != expected[part.name]:
             raise SystemExit(f"{part.name} does not match its checksum")
     zstd = subprocess.Popen(["zstd", "-q", "-d"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     tar = subprocess.Popen(["tar", "-C", tree.root, "-xpf", "-"], stdin=zstd.stdout)
@@ -255,7 +246,7 @@ def merge(args):
     tree = workspace()
     browser = universal_engine(tree.source, tree.lock)
     require_crest_launch(browser)
-    smoke_engine(browser, tree.root, tree.lock, previous_engine(tree.root, tree.repo, args.releases))
+    smoke_engine(browser, tree.root, tree.lock, previous_engine(tree.root, tree.repo))
     print(f"Merged and checked {browser}")
 
 
@@ -275,9 +266,7 @@ def main():
     packing.add_argument("what", help="`source`, or an architecture whose output to pack")
     packing.add_argument("directory", type=Path)
     commands.add_parser("unpack").add_argument("directory", type=Path)
-    commands.add_parser("merge").add_argument(
-        "--releases", default=REPOSITORY,
-        help="The repository whose newest stable release made the profiles the engine must open (default: Crest's)")
+    commands.add_parser("merge")
     commands.add_parser("source")
     args = parser.parse_args()
     if platform.system() != "Darwin" or platform.machine() != "arm64":

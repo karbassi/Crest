@@ -1,10 +1,6 @@
 .DS_Store
 *.xcuserstate
 xcuserdata/
-*.xcworkspace/xcuserdata/
-*.xcodeproj/xcuserdata/
-*.xcodeproj/project.xcworkspace/xcuserdata/
-*.xcodeproj/xcshareddata/xcdebugger/
 *.moved-aside
 
 # Xcode products and diagnostics
@@ -33,13 +29,8 @@ CrestCore/native/ContentFilter/target/
 
 # The Xcode project XcodeGen writes from project.yml. Its package pins stay
 # tracked.
-/Crest.xcodeproj/*
-!/Crest.xcodeproj/project.xcworkspace/
-/Crest.xcodeproj/project.xcworkspace/*
-!/Crest.xcodeproj/project.xcworkspace/xcshareddata/
-/Crest.xcodeproj/project.xcworkspace/xcshareddata/*
-!/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+/Crest.xcodeproj/**
+!/Crest.xcodeproj/**/
 !/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
 # Contract sources the generator writes from CrestCore.Contracts. The engine

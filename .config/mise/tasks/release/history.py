@@ -62,7 +62,7 @@ import sys
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
-from crest_version import VERSION_FILE_PATH, Version, read_blobs  # noqa: E402
+from crest_version import VERSION_FILE_PATH, Version, read_blobs, run_git  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     CatalogValidationError,
     ReleaseNoteCatalog,
@@ -70,7 +70,6 @@ from release_note_catalog import (  # noqa: E402
     VersionNotes,
     read_working_catalog,
 )
-from release_note_catalog import git as catalog_git  # noqa: E402
 from windows_update_feed import SPARKLE  # noqa: E402
 
 
@@ -192,9 +191,9 @@ def published_windows_versions(
     branch keeps earlier releases even after they rotate out of the feed.
     """
     updates = "refs/remotes/origin/updates"
-    if catalog_git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
+    if run_git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
         return {}
-    history = catalog_git(
+    history = run_git(
         repository_root, "log", "--first-parent", "--diff-merges=first-parent",
         "--diff-filter=AM", "--no-renames", "--no-patch", "--format=%H", updates, "--", feed,
     )

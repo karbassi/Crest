@@ -120,7 +120,6 @@ jobs:
     uses: ./.github/workflows/chromium-engine-hosted-chain.yml
     with:
       cpu: arm64
-      source_sha: ${{ github.sha }}
       runner: ${{ inputs.runner }}
 
   x64:
@@ -129,7 +128,6 @@ jobs:
     uses: ./.github/workflows/chromium-engine-hosted-chain.yml
     with:
       cpu: x64
-      source_sha: ${{ github.sha }}
       runner: ${{ inputs.runner }}
 
   merge:

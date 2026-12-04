@@ -870,10 +870,8 @@ destination, uses Release NativeAOT for Debug and Release apps, and caches it
 under the build's products directory. No managed runtime is required on the
 user's device. `CREST_CORE_LIBRARY_DIR` or `CREST_CORE_FRAMEWORK_DIR` overrides
 use a previously published library, which must match the checked-out
-contracts. CI installs the pinned SDK through mise; local builds use mise's
-pinned `dotnet`, which Xcode's build phases cannot find on their own `PATH`,
-then `dotnet` in `PATH`, `~/.dotnet` or the standard macOS location, or
-`CREST_DOTNET` ahead of all of them.
+contracts. Xcode's build phases run through `Config/mise-run.sh`, so they use
+mise's pinned `dotnet`.
 
 For core-only development, run `mise run test:core` and `mise run lint:dotnet`. The C and C++ ABI
 checks, `CrestContracts/tests/native_abi.c` and `engine_abi.cc`, run against

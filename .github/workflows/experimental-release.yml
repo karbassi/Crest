@@ -257,21 +257,22 @@ jobs:
     # Separate from `production`, which only admits main and release tags, so
     # experimental builds can come from any branch.
     environment: experimental
+    env:
+      # The release links only a content filter the Content filter workflow
+      # attested.
+      CREST_CONTENT_FILTER_ATTESTATION: require
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
 
-      - uses: ./.github/actions/setup-mise
-
-      - name: Prepare release source
-        run: mise run bootstrap
+      - uses: ./.github/actions/prepare-apple-build
 
       - name: Build, sign, and notarize
         shell: zsh {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
@@ -513,7 +514,6 @@ jobs:
       - name: Create GitHub prerelease
         shell: zsh {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           PREVIOUS_COMMIT: ${{ needs.preflight.outputs.previous_commit }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
           RELEASE_BRANCH: ${{ needs.preflight.outputs.branch_name }}
@@ -634,7 +634,6 @@ jobs:
       - name: Publish signed experimental Sparkle appcast
         shell: zsh {0}
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
           RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}

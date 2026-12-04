@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import os
 import pathlib
 import shutil
 import subprocess
@@ -37,9 +36,6 @@ class VersionContractTests(unittest.TestCase):
         )
 
         (self.fixture_root / "Crest.xcodeproj").mkdir()
-        self.environment = os.environ | {
-            "CREST_VERSION_REPOSITORY_ROOT": str(self.fixture_root),
-        }
         self.current_version = self.current_marketing_version()
 
     def tearDown(self) -> None:
@@ -49,7 +45,6 @@ class VersionContractTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, str(VERSION_SCRIPT), "check", *arguments],
             cwd=self.fixture_root,
-            env=self.environment,
             capture_output=True,
             text=True,
             check=False,

@@ -13,10 +13,6 @@ on:
         description: The architecture, as the engine's lock names it
         required: true
         type: string
-      source_sha:
-        description: The Crest commit the engine builds from
-        required: true
-        type: string
       runner:
         description: The macOS runner every job uses; the same in each, as the output's build files expect
         required: true
@@ -24,7 +20,8 @@ on:
     outputs:
       artifact:
         description: The artifact holding the finished output
-        value: ${{ jobs.finished.outputs.artifact }}
+        # Parts after the one that finished are skipped, so the last output set is its.
+        value: ${{ jobs.part-08.outputs.artifact || jobs.part-07.outputs.artifact || jobs.part-06.outputs.artifact || jobs.part-05.outputs.artifact || jobs.part-04.outputs.artifact || jobs.part-03.outputs.artifact || jobs.part-02.outputs.artifact || jobs.part-01.outputs.artifact }}
 
 permissions:
   contents: read
@@ -56,7 +53,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.source_sha }}
           persist-credentials: false
 
       - uses: ./.github/actions/prepare-engine-runner
@@ -176,19 +172,3 @@ jobs:
     env: { PART: "08", PREVIOUS: "07" }
     outputs: *outputs
     steps: *compile
-
-  finished:
-    name: Name the finished output
-    needs: [part-01, part-02, part-03, part-04, part-05, part-06, part-07, part-08]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && contains(needs.*.outputs.status, 'finished') }}
-    runs-on: blacksmith-4vcpu-ubuntu-2604
-    outputs:
-      artifact: ${{ steps.name.outputs.artifact }}
-    steps:
-      - name: Name the artifact of the job that finished
-        id: name
-        env:
-          PARTS: ${{ toJSON(needs) }}
-        run: |
-          artifact="$(jq -r '[.[] | select(.outputs.status == "finished") | .outputs.artifact] | first' <<< "$PARTS")"
-          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"

@@ -25,4 +25,6 @@
 #USAGE flag "--check" help="Fail when a generated file is stale instead of writing it"
 set -euo pipefail
 
-exec dotnet run --project CrestCore/tools/CrestCore.Generator --nologo -- --root . ${usage_check:+--check}
+# MSBuild reads environment names as properties; an Xcode build phase's
+# TARGETNAME would rename the generator's assembly.
+exec env -u TARGETNAME dotnet run --project CrestCore/tools/CrestCore.Generator --nologo -- --root . ${usage_check:+--check}

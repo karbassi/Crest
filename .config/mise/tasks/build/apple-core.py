@@ -3,10 +3,7 @@
 #MISE hide=true
 #MISE raw_args=true
 """Build the native core for an Xcode target, reusing that build's derived data.
-
-With `--contracts-only` it writes only the generated contract sources, for a
-target that compiles them without linking the core. Xcode's build phases run
-it through Config/mise-run.sh."""
+Xcode's build phases run it through Config/mise-run.sh."""
 
 import fcntl
 import hashlib
@@ -22,14 +19,8 @@ import mac_core  # noqa: E402
 
 
 REPOSITORY = Path(__file__).resolve().parents[4]
-# The contract sources the generator writes, none of them tracked.
-GENERATED_CONTRACTS = (
-    "CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs",
-    "CrestShared/Infrastructure/Core/Generated/CoreContracts.generated.swift",
-    "CrestShared/Infrastructure/Core/Generated/CoreCodec.generated.swift",
-    "CrestContracts/include/crest_contracts.h",
-    "CrestDesktop/ui/packages/contracts/src/contracts.generated.ts",
-)
+# The one contract source the generator writes under the core's sources.
+GENERATED_CODEC = "CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs"
 # The string catalog the generator reads besides the contract records.
 CATALOG = "CrestShared/Resources/Localizable.xcstrings"
 
@@ -37,13 +28,6 @@ CATALOG = "CrestShared/Resources/Localizable.xcstrings"
 def architectures_of(library: Path) -> set:
     """The architectures `library` holds."""
     return set(subprocess.check_output(["lipo", "-archs", str(library)], text=True).split())
-
-
-def required_dotnet():
-    dotnet = mac_core.dotnet_path()
-    if not dotnet:
-        raise RuntimeError("No .NET SDK matches global.json: run `mise trust` and `mise install` in the repository")
-    return dotnet
 
 
 def dotnet_environment():
@@ -58,11 +42,6 @@ def dotnet_environment():
                    if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
     # MSBuild runs the content filter fetch with the Python running this.
     environment["CrestPython"] = sys.executable
-    # The fetch builds the filter from source with rustup and cargo when its
-    # sources differ from the lock; Xcode's PATH lacks mise's.
-    tools = [mac_core.mise_tool_path(tool) for tool in ("rustup", "cargo")]
-    folders = list(dict.fromkeys(str(Path(tool).parent) for tool in tools if tool))
-    environment["PATH"] = os.pathsep.join(folders + [environment.get("PATH", "")])
     return environment
 
 
@@ -71,38 +50,7 @@ def source_files(core: Path):
             and not {"bin", "obj"}.intersection(p.relative_to(core).parts)]
 
 
-def generate_contracts():
-    """Writes the contract sources for a target that compiles them without
-    building the core, when the records, the generator or the catalog changed
-    since they were last written here, or one of them is missing."""
-    core = REPOSITORY / "CrestCore"
-    inputs = [p for p in source_files(core)
-              if p.relative_to(REPOSITORY).as_posix() not in GENERATED_CONTRACTS
-              and p.relative_to(core).parts[:2] != ("src", "CrestCore.Native")]
-    inputs += [REPOSITORY / CATALOG, REPOSITORY / "global.json", *core.glob("Directory.*")]
-    digest = hashlib.sha256()
-    for path in sorted(inputs):
-        digest.update(str(path.relative_to(REPOSITORY)).encode())
-        digest.update(path.read_bytes())
-    fingerprint = digest.hexdigest()
-    output = Path(os.environ["BUILT_PRODUCTS_DIR"]) / "CrestCore"
-    output.mkdir(parents=True, exist_ok=True)
-    with (output / ".contracts.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        stamp = output / ".contracts-hash"
-        present = all((REPOSITORY / path).is_file() for path in GENERATED_CONTRACTS)
-        if present and stamp.exists() and stamp.read_text() == fingerprint:
-            print("Contract sources are current")
-            return
-        subprocess.run([required_dotnet(), "run", "--project", "tools/CrestCore.Generator", "--nologo", "--",
-                        "--root", str(REPOSITORY)], cwd=core, env=dotnet_environment(), check=True)
-        stamp.write_text(fingerprint)
-
-
 def main():
-    if sys.argv[1:] == ["--contracts-only"]:
-        generate_contracts()
-        return
     repo = REPOSITORY
     platform = os.environ["PLATFORM_NAME"]
     architectures = tuple(os.environ.get("ARCHS", "arm64").split())
@@ -125,7 +73,9 @@ def main():
             raise RuntimeError(f"Explicit {key} lacks {' '.join(architectures)}: {product}")
         print(f"Using explicitly supplied core: {product}")
         return
-    dotnet = required_dotnet()
+    dotnet = shutil.which("dotnet")
+    if not dotnet:
+        raise RuntimeError("No .NET SDK: run `mise trust` and `mise install` in the repository")
     core = repo / "CrestCore"
     environment = dotnet_environment()
     environment["SDKROOT"] = subprocess.check_output(
@@ -134,7 +84,7 @@ def main():
     sdk = subprocess.check_output(["xcrun", "--sdk", platform, "--show-sdk-version"], text=True).strip()
     # The generated contract sources are the build's own output, so they are
     # not inputs; the records and the catalog they come from are.
-    inputs = [p for p in source_files(core) if p.relative_to(repo).as_posix() not in GENERATED_CONTRACTS]
+    inputs = [p for p in source_files(core) if p.relative_to(repo).as_posix() != GENERATED_CODEC]
     inputs += [repo / CATALOG]
     inputs += list(core.glob("Directory.*")) + [repo / "global.json", Path(__file__).resolve(),
                                                repo / ".config/mise/tasks/package/apple-core.py",

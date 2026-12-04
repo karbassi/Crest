@@ -39,19 +39,11 @@ NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".
 # The scripts that build, package and publish the core and the engine, and
 # the modules they share, shape what ships. The mise tasks that only run them
 # are tooling.
-NOTED_FOLDERS = (
-    ".config/mise/tasks/publish/",
-    ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
-    ".config/mise/tasks/package/mac-core.py", ".config/mise/tasks/catalog/ublock-resources.py",
-    ".config/mise/tasks/package/chromium-host.py", ".config/mise/tasks/engine/fork.py",
-    ".config/mise/tasks/engine/install-runner.py", ".config/mise/tasks/engine/resolve-upstream.py",
-    ".config/mise/tasks/filter/fetch.py", ".config/mise/lib/affected_prebuilts.py",
-    ".config/mise/lib/chromium_engine.py", ".config/mise/lib/chromium_fork.py", ".config/mise/lib/content_filter.py",
-    ".config/mise/lib/chromium_workspace.py", ".config/mise/lib/mac_core.py",
-    ".config/mise/lib/input_key.py", ".config/mise/lib/content_filter_recipe.py",
-    ".config/mise/tasks/engine/prepare.py", ".config/mise/tasks/engine/apply.py",
-    ".config/mise/tasks/engine/configure.py", ".config/mise/tasks/engine/build.py", ".config/mise/tasks/filter/_default.py", ".config/mise/tasks/engine/status.py",
-)
+NOTED_FOLDERS = tuple(f".config/mise/{path}" for path in (
+    "tasks/build/", "tasks/engine/", "tasks/filter/", "tasks/package/", "tasks/publish/",
+    "tasks/catalog/ublock-resources.py", "lib/affected_prebuilts.py", "lib/chromium_",
+    "lib/content_filter", "lib/input_key.py", "lib/mac_core.py",
+))
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 
 

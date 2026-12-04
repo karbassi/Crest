@@ -24,14 +24,12 @@ import urllib.request
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from chromium_fork import (ADVANCING, COMPILED, ENGINE, PREPARE_FREE_GIB, REPO, Workspace, building, fetch,
+from chromium_fork import (ADVANCING, COMPILED, ENGINE, PREPARE_FREE_GIB, REPO, REPOSITORY, Workspace, building, fetch,
                            download_profile, exclusive_workspace, prune_downloads, prune_sources, read_json,
                            release_feed, release_notes, release_version, remember_host_times, remove_path, run,
                            select_update, sha256, stable_milestone, timed, upstream_releases, write_json)
 import chromium_engine
 import chromium_host
-
-REPOSITORY = "crest-browser/Crest"
 
 ARCHIVE = "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-{version}-lite.tar.xz"
 CIPD = "https://chrome-infra-packages.appspot.com/prpc/cipd.Repository/ResolveVersion"

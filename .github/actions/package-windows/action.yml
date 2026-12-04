@@ -22,7 +22,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # mise's pinned .NET, Node and Python lead PATH for the rest of the job; its postinstall hook generates the contract sources.
+    # mise's pinned .NET, Node and Python lead PATH for the rest of the job; the core's build and npm's prepare generate the contract sources.
     - uses: ./.github/actions/setup-mise
       with:
         tools: dotnet node python
