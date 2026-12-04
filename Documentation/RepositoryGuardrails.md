@@ -162,7 +162,7 @@ retained script tests, including release, version and isolation contracts,
 with:
 
 ```sh
-python3 -m unittest discover -s .config/mise/tests
+mise run test:scripts
 ```
 
 `mise run validate` runs this suite before the app tests. The **Build Crest**
@@ -170,7 +170,7 @@ workflow runs it on Linux, where the tests that need macOS `plutil` skip, and
 again in full on the macOS runner of the Chromium host build, or of the iOS
 build when a change skips the Mac builds. The suite covers release workflow,
 version, release-note publication, public-source, and CloudKit environment
-contracts. These tests do not build the app; they need Python 3.11 or newer,
+contracts. These tests do not build the app; they run on the Python mise pins, and need
 Git, zsh, `patch` and a C++ compiler, and the version guard tests also need
 macOS `plutil`.
 
@@ -190,7 +190,7 @@ Swift tests or direct app validation.
 
 The supported guards follow the same dependency direction as production code. Framework-neutral default-browser and passkey values and policies stay in Domain, their observable workflow controllers stay in Application, and AuthenticationServices, AppKit, UIKit, and Security bridges stay in shared or platform Infrastructure. Launch flags are parsed by `BrowserLaunchEnvironment`, evaluated by the Application launch policy, and read from the process only by the Infrastructure adapter; BrowserStore composition consumes that typed value.
 
-Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The tooling and its tests need Python 3.11 or newer; Xcode's build phases run their tasks through `Config/mise-run.sh`, so they get mise's Python rather than the system's 3.9.
+Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The tooling and its tests run on the Python mise pins; Xcode's build phases run their tasks through `Config/mise-run.sh`, so they get mise's Python rather than the system's 3.9.
 
 ## Periphery evidence audit
 

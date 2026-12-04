@@ -438,8 +438,8 @@ jobs:
           # engine is prebuilt and published once per engine revision; see
           # .config/mise/tasks/publish/engine.py. ---
           engine_root="$release_root/engine"
-          engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
-          engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
+          engine_tag="$(mise run --quiet --skip-tools engine:key tag)"
+          engine_asset="$(mise run --quiet --skip-tools engine:key asset)"
           mkdir -p "$engine_root"
           if ! gh release download "$engine_tag" \
               --repo "$GITHUB_REPOSITORY" \
@@ -448,7 +448,7 @@ jobs:
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
             print -u2 "On the build Mac: apply the host, run engine:build, then"
-            print -u2 ".config/mise/tasks/publish/engine.py --source <chromium src> --ninja <ninja>."
+            print -u2 "mise run publish:engine --source <chromium src> --ninja <ninja>."
             exit 1
           fi
           (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")
@@ -456,7 +456,7 @@ jobs:
           test -d "$engine_root/Chromium.app"
 
           # The native core the UI framework links against, then the framework.
-          python3 .config/mise/tasks/package/mac-core.py --output "$release_root/core"
+          mise run --skip-tools package:mac-core --output "$release_root/core"
           core_library="$release_root/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
           xcodebuild build \

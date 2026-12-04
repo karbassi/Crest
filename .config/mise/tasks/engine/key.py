@@ -6,7 +6,7 @@ tag or archive name that key gives it.
 
     key.py [key|tag|asset] [--host HOST] [--repo DIR]
 
-The release workflows run it by its path, before mise is set up.
+Workflow jobs that don't set up mise run it by its path.
 """
 
 import argparse

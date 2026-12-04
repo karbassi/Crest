@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -67,7 +68,7 @@ class ReleaseNotesTests(unittest.TestCase):
         release_tag: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         arguments = [
-            "python3",
+            sys.executable,
             str(RELEASE_NOTES_SCRIPT),
             "--repository-root",
             str(self.repository),

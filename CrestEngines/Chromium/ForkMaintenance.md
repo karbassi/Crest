@@ -7,12 +7,12 @@ the expanded Chromium tree: make changes in the overlay or patch set first.
 
 ## Build workspace
 
-Install Python 3.11 or newer, Go, Xcode and its Metal toolchain. Retain the macOS
+Install mise's Python (`mise install`), Go, Xcode and its Metal toolchain. Retain the macOS
 SDK named by `performanceInputs.macSDKVersion` in `source.lock.json`. Use one
 tools environment and one source/output directory per pinned upstream recipe:
 
 ```sh
-python3 -m venv ~/Dev/CrestChromium/tools
+mise x -- python -m venv ~/Dev/CrestChromium/tools
 ~/Dev/CrestChromium/tools/bin/python -m pip install ninja==1.13.0
 export PATH="$HOME/Dev/CrestChromium/tools/bin:/opt/homebrew/bin:$PATH"
 mise run engine:fork status

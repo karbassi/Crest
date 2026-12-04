@@ -190,14 +190,14 @@ publishing the core.
 
 The Windows host's toolchains, the Git dependencies a Linux-exported source
 archive lacks, and its build arguments are in
-`CrestEngines/Chromium/Hosts/win-x64.json`. The scripts pick the host from the
+`CrestEngines/Chromium/Hosts/win-x64.json`. The tasks pick the host from the
 machine they run on:
 
 ```sh
-py -3 .config/mise/tasks/engine/prepare.py --source C:\CrestBuild\cr\src --downloads C:\CrestBuild\downloads
-py -3 .config/mise/tasks/engine/apply.py --source C:\CrestBuild\cr\src --apply
-py -3 .config/mise/tasks/engine/configure.py --source C:\CrestBuild\cr\src --configuration development
-py -3 .config/mise/tasks/engine/build.py --source C:\CrestBuild\cr\src --jobs 16
+mise run engine:prepare --source C:\CrestBuild\cr\src --downloads C:\CrestBuild\downloads
+mise run engine:apply --source C:\CrestBuild\cr\src --apply
+mise run engine:configure --source C:\CrestBuild\cr\src --configuration development
+mise run engine:build --source C:\CrestBuild\cr\src --jobs 16
 ```
 
 ## Run Crest in its Windows engine
@@ -242,7 +242,7 @@ Package Setup with Inno Setup's `ISCC.exe` from the engine's build output, a
 published core and a built interface:
 
 ```sh
-py -3 .config/mise/tasks/package/windows.py --engine C:\CrestBuild\cr\src\out\CrestBaseline --core <core output>\CrestCore.Native.dll --interface CrestDesktop\ui\app\dist --build <number> --output <folder>
+mise run package:windows --engine C:\CrestBuild\cr\src\out\CrestBaseline --core <core output>\CrestCore.Native.dll --interface CrestDesktop\ui\app\dist --build <number> --output <folder>
 ```
 
 Only the person can make Crest the default browser, in Windows' Settings.

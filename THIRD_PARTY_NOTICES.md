@@ -59,9 +59,9 @@ release builds download the prebuilt library instead, and need the toolchain
 only when the crate's sources differ from its published lock. These tools are not linked into or
 redistributed with Crest.
 
-The GitHub workflows use pinned MIT-licensed actions from `actions/*`,
-including `actions/setup-dotnet` for the core, the MIT-licensed
-`jdx/mise-action` for the pinned toolchain, and the MIT-licensed source in
+The GitHub workflows use pinned MIT-licensed actions from `actions/*`, the
+MIT-licensed `jdx/mise-action` for the pinned toolchain, and the MIT-licensed
+source in
 `github/codeql-action`. The CodeQL CLI downloaded by that action is
 subject to GitHub's CodeQL terms and is used only as a hosted source-analysis
 service; it is not part of Crest's distributed app or source. The license audit

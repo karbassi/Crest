@@ -152,7 +152,7 @@ class ComputedVersionTests(unittest.TestCase):
 
     def version(self, *arguments: str, repository: pathlib.Path | None = None) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["python3", str(VERSION_SCRIPT), "--repository-root", str(repository or self.repository), *arguments],
+            [sys.executable, str(VERSION_SCRIPT), "--repository-root", str(repository or self.repository), *arguments],
             check=False, capture_output=True, text=True,
         )
 

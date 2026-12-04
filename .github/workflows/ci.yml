@@ -125,7 +125,7 @@ jobs:
 
       - uses: ./.github/actions/setup-mise
         with:
-          tools: dotnet rust
+          tools: dotnet python rust
 
       - name: Test core contracts
         run: mise run test:core

@@ -31,4 +31,4 @@ runs:
       run: |
         options=(--xcode "$XCODE")
         if [[ "$ROSETTA" == true ]]; then options+=(--rosetta); fi
-        python .config/mise/tasks/engine/hosted.py runner "${options[@]}"
+        mise run --skip-tools engine:hosted runner "${options[@]}"

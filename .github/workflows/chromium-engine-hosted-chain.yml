@@ -69,7 +69,7 @@ jobs:
           path: ${{ runner.temp }}/engine-source
 
       - name: Unpack the source
-        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-source"
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-source"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -77,17 +77,17 @@ jobs:
           path: ${{ runner.temp }}/engine-output
 
       - name: Unpack the previous job's output
-        run: python .config/mise/tasks/engine/hosted.py unpack "$RUNNER_TEMP/engine-output"
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-output"
 
       - name: Compile
         id: build
-        run: python .config/mise/tasks/engine/hosted.py build --cpu "$CPU" --until "$(( JOB_START + BUILD_MINUTES * 60 ))"
+        run: mise run --skip-tools engine:hosted build --cpu "$CPU" --until "$(( JOB_START + BUILD_MINUTES * 60 ))"
 
       # Also once the compile finished: the merge job takes this output.
       - name: Pack the output
         id: pack
         run: |
-          python .config/mise/tasks/engine/hosted.py pack "$CPU" "$RUNNER_TEMP/engine-output"
+          mise run --skip-tools engine:hosted pack "$CPU" "$RUNNER_TEMP/engine-output"
           echo "artifact=engine-$CPU-$PART" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

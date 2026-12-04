@@ -38,7 +38,7 @@ jobs:
       - uses: ./.github/actions/prepare-apple-build
 
       - name: Build the native core
-        run: python3 .config/mise/tasks/package/mac-core.py
+        run: mise run --skip-tools package:mac-core
 
       # Ad-hoc signed without entitlements, under a bundle ID of its own, so
       # it needs no signing secrets and the launch can mark setup as done.

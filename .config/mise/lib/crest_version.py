@@ -28,8 +28,9 @@ that the Info.plists and project.yml take it from the build settings, and the
 release notes. Without --static it also resolves the Xcode project's build
 settings, which needs macOS and Xcode; elsewhere it checks statically. `check`
 and `set` work on CREST_VERSION_REPOSITORY_ROOT when it is set, otherwise on
-this script's checkout. Release workflows run version.py on the runner's own
-python3, before mise, so it keeps to the standard library.
+this script's checkout. Release workflow jobs without mise run the `version`
+task by its path on the runner's own python3, so it keeps to the standard
+library.
 """
 
 from __future__ import annotations

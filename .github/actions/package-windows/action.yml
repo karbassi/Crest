@@ -22,13 +22,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+    # mise's pinned .NET, Node and Python lead PATH for the rest of the job; its postinstall hook generates the contract sources.
+    - uses: ./.github/actions/setup-mise
       with:
-        global-json-file: global.json
-
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
-        node-version: 24
+        tools: dotnet node python
 
     - name: Ensure Inno Setup
       shell: pwsh
@@ -72,7 +69,7 @@ runs:
       working-directory: CrestCore
       run: |
         $env:Path += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
-        dotnet publish src/CrestCore.Native -c Release -r win-x64 -o "$env:RUNNER_TEMP/crest-windows/core"
+        dotnet publish src/CrestCore.Native -c Release -r win-x64 -p:CrestPython=python -o "$env:RUNNER_TEMP/crest-windows/core"
 
     - name: Build the interface
       shell: bash

@@ -74,7 +74,7 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
 
     def run_catalog_check(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["python3", str(CATALOG_SCRIPT), "--repository-root", str(self.repository), *arguments],
+            [sys.executable, str(CATALOG_SCRIPT), "--repository-root", str(self.repository), *arguments],
             cwd=self.repository,
             check=False,
             capture_output=True,

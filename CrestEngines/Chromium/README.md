@@ -36,10 +36,10 @@ preparation inputs. It does not identify a released engine artifact or establish
 host capabilities.
 
 The source build requires Apple Silicon, Xcode with the matching Metal toolchain,
-Python 3.11 or newer, Ninja, and Go. Keep the Chromium checkout and products
+mise's Python, Ninja, and Go. Keep the Chromium checkout and products
 outside Crest. The source archive alone expands to roughly 13 GB; toolchains and
-compilation products require additional space. Use a task-specific Python
-environment with `ninja` installed, and put that environment's `bin` directory
+compilation products require additional space. Create a task-specific Python
+environment from mise's Python (`mise x -- python -m venv <directory>`), install `ninja` in it, and put that environment's `bin` directory
 on PATH. Then run:
 
 ```sh
@@ -56,7 +56,7 @@ engine workflow lays it out. `mise run engine:source` prints it, and `--host`
 and `--workspace` choose another. Each task's file is an engine input, so the
 engine key hashes it; the workspace defaults live in
 `.config/mise/lib/chromium_workspace.py`, which is not. Given `--source`, a task
-uses no defaults, which is how the builders and `python` without mise run them.
+uses no defaults, which is how the builders run it: by its file's path, without mise.
 
 | Task | Runs |
 | --- | --- |

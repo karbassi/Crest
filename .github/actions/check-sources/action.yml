@@ -6,7 +6,7 @@ runs:
   steps:
     - name: Check Swift formatting
       shell: bash
-      run: python3 .config/mise/tasks/lint/swift.py --all
+      run: mise run --skip-tools lint:swift --all
 
     - name: Compile the desktop comparison recorder
       shell: bash
@@ -14,4 +14,4 @@ runs:
 
     - name: Test script contracts with macOS tools
       shell: bash
-      run: python3 -m unittest discover -s .config/mise/tests
+      run: mise run --skip-tools test:scripts

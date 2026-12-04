@@ -6,7 +6,7 @@
 min_version = "2026.11.10"
 
 [settings]
-# global.json is the .NET pin for mise, the SDK and setup-dotnet alike. mise
+# global.json is the .NET pin for mise and the SDK alike. mise
 # reads it only from the directory it starts in, so it sits at the root.
 idiomatic_version_file_enable_tools = ["dotnet"]
 # A task with `sources` skips while they hold the same contents as at its

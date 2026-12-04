@@ -52,7 +52,7 @@ def publish(dotnet, output: Path, architectures, environment=None, cross_checks=
         published = output / f"publish-{runtime}"
         subprocess.run([dotnet, "publish", "src/CrestCore.Native", "-c", "Release", "-r", runtime,
                         "--artifacts-path", str(output / "intermediates"), "-o", str(published), "--nologo",
-                        f"-p:CrestCrossChecks={'true' if cross_checks else 'false'}"],
+                        f"-p:CrestCrossChecks={'true' if cross_checks else 'false'}", f"-p:CrestPython={sys.executable}"],
                        cwd=REPOSITORY / "CrestCore", env=environment, check=True)
         slices.append(published / LIBRARY)
     library = output / LIBRARY

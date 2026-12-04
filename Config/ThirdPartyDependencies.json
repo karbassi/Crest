@@ -156,7 +156,6 @@
     "actions/create-github-app-token": "MIT",
     "actions/deploy-pages": "MIT",
     "actions/download-artifact": "MIT",
-    "actions/setup-dotnet": "MIT",
     "actions/setup-node": "MIT",
     "actions/upload-artifact": "MIT",
     "actions/upload-pages-artifact": "MIT",

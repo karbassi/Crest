@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -22,9 +23,9 @@ class ReleaseBuildOrderingTests(unittest.TestCase):
             subprocess.run(["git", "-C", directory, "add", "."], check=True)
             subprocess.run(["git", "-C", directory, "-c", "user.name=Crest Test",
                             "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "Feeds"], check=True)
-            result = subprocess.run(["python3", str(script), "--git-ref", "HEAD", "--minimum", "1090"],
+            result = subprocess.run([sys.executable, str(script), "--git-ref", "HEAD", "--minimum", "1090"],
                                     cwd=directory, check=True, capture_output=True, text=True)
             self.assertEqual(result.stdout.strip(), "1102")
-            result = subprocess.run(["python3", str(script), "--git-ref", "HEAD", "--minimum", "1200"],
+            result = subprocess.run([sys.executable, str(script), "--git-ref", "HEAD", "--minimum", "1200"],
                                     cwd=directory, check=True, capture_output=True, text=True)
             self.assertEqual(result.stdout.strip(), "1200")

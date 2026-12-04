@@ -34,7 +34,7 @@ def executable(bundle):
 def build(build_native, optimized, chromium_engine):
     arch = {"arm64": "arm64", "x86_64": "x64"}[platform.machine()]
     subprocess.run(["dotnet", "publish", "src/CrestCore.Native", "-c", "Release", "-r", f"osx-{arch}",
-                    "--artifacts-path", OUTPUT / "dotnet", "-o", OUTPUT / "core"], cwd=ROOT / "CrestCore", check=True)
+                    "--artifacts-path", OUTPUT / "dotnet", "-o", OUTPUT / "core", f"-p:CrestPython={sys.executable}"], cwd=ROOT / "CrestCore", check=True)
     subprocess.run(["dotnet", "build", ROOT / "CrestDesktop/devhost", "-c", "Release", "-o", OUTPUT / "bridge"],
                    cwd=ROOT / "CrestCore", check=True)
     subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=UI, check=True)
