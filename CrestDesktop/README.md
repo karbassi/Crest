@@ -73,7 +73,7 @@ adds a suppression.
 From a bootstrapped checkout, run:
 
 ```sh
-.config/mise/tasks/desktop/compare.py
+mise run desktop:compare
 ```
 
 The launcher builds this checkout’s native Mac app, Svelte development interface,
@@ -91,7 +91,7 @@ field. Editing the address focuses that card before opening the palette.
 This uses the Mac development tools in `CONTRIBUTING.md`, Node 24 with npm, and
 a Chromium browser in Applications; pass `--browser "/path/to/Chromium.app"` to
 choose which. Use `--no-build` for a repeat run after changing only
-UI source. For animation measurements, run `.config/mise/tasks/desktop/compare.py --optimized`.
+UI source. For animation measurements, run `mise run desktop:compare --optimized`.
 This pairs an isolated Xcode Release build with a compiled Svelte bundle.
 The default native target uses WebKit. To compare the native Chromium composition,
 pass a previously built Crest-overlaid Chromium engine. The launcher compiles this
@@ -99,7 +99,7 @@ checkout’s SwiftUI framework and signs an isolated review app in a temporary
 directory with the local Apple Development identity.
 
 ```sh
-.config/mise/tasks/desktop/compare.py --optimized --chromium-engine "/path/to/Chromium.app"
+mise run desktop:compare --optimized --chromium-engine "/path/to/Chromium.app"
 ```
 
 Use `--signing-identity` to select another local identity. `--optimized --no-build`
@@ -115,9 +115,9 @@ Apply the comparison controller to that tree, then build its browser target.
 The dedicated tree keeps the published engine's inputs and artifacts independent.
 
 ```sh
-.config/mise/tasks/desktop/prepare-guest.py /path/to/comparison/src
+mise run desktop:prepare-guest /path/to/comparison/src
 ninja -C /path/to/comparison/src/out/CrestBaseline chrome
-.config/mise/tasks/desktop/compare.py --chromium-engine /path/to/native/Chromium.app \
+mise run desktop:compare --chromium-engine /path/to/native/Chromium.app \
   --guest-engine /path/to/comparison/src/out/CrestBaseline/Chromium.app
 ```
 
@@ -295,7 +295,7 @@ test.
    `appcast-development-windows.xml` using `SPARKLE_EDDSA_PRIVATE_KEY`. A
    Development release publishes for Windows only when something Windows
    ships changed since the build that feed offers, as
-   `.config/mise/tasks/ci/changed-areas.py --windows-release` decides; a change only the
+   `ci:changed-areas --windows-release` decides; a change only the
    Apple apps read publishes for the Mac alone, and a manual release always
    publishes both. Authenticode uses the optional `WINDOWS_SIGNING_CERTIFICATE_BASE64` PFX
    and `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` in the release environment.

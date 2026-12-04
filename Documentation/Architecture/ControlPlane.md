@@ -17,7 +17,7 @@ and the wire in detail.
 
 | Target | UI | Engines | Launch |
 | --- | --- | --- | --- |
-| `CrestChromiumUIProduct`, packaged by `package/chromium-host.py --product` | `CrestShared` and `CrestMac` inside the Chromium host | Chromium (default), WebKit | Installed; the default desktop download |
+| `CrestChromiumUIProduct`, packaged by `package:chromium-host --product` | `CrestShared` and `CrestMac` inside the Chromium host | Chromium (default), WebKit | Installed; the default desktop download |
 | `Crest` | `CrestShared` and `CrestMac` | WebKit | Not published. Its Developer ID export supplies the resolved entitlements for release and local release packages |
 | `CrestMobile` | `CrestShared` and `CrestMobile` | WebKit | Installed |
 | `CrestChromiumUI`, `CrestNativeCore`, `CrestMobileNativeCore` | The same UI | As their product | Review: `CREST_REVIEW_BUILD` names an isolated launch |
@@ -865,7 +865,7 @@ Install Xcode and mise, then run `mise install` for the .NET SDK pinned by
 `mise run bootstrap` after changing `project.yml`.
 
 The `Crest` and `CrestMobile` targets build and embed their core from source.
-`.config/mise/tasks/build/apple-core.py` selects the runtime for the
+`build:apple-core` selects the runtime for the
 destination, uses Release NativeAOT for Debug and Release apps, and caches it
 under the build's products directory. No managed runtime is required on the
 user's device. `CREST_CORE_LIBRARY_DIR` or `CREST_CORE_FRAMEWORK_DIR` overrides
@@ -889,7 +889,7 @@ identity, set `CREST_MAC_BUNDLE_IDENTIFIER` to a separate identifier and
 
 For iOS, publish `CrestCore.Native` for `ios-arm64` or `iossimulator-arm64`
 with `-p:PublishAotUsingRuntimePack=true`, package the dylib with
-`.config/mise/tasks/package/apple-core.py`, then build
+`mise run package:apple-core`, then build
 `CrestMobileNativeCore` with `CREST_CORE_FRAMEWORK_DIR` set to its directory.
 
 Limits are data the core reports through the `EnforcedLimits` query

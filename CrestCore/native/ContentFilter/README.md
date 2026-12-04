@@ -10,13 +10,13 @@ and converts lists into WebKit content rules.
 
 ## How builds get it
 
-A Mac build of Crest needs Rust only when the crate's sources differ from the published key. `artifact.lock.json` names that key. Its `content-filter-<key>` release holds one archive per platform family (`apple`, `windows` and `linux`) of the family's static libraries and the header, each with a `.sha256` manifest and a build-provenance attestation from the `Content filter` workflow. The core's builds run `.config/mise/tasks/filter/fetch.py`, which downloads the family's archive once, checks it against its manifest and, when an authenticated GitHub CLI is installed, its attestation with `gh attestation verify`, and keeps it under `CrestCore/artifacts/content-filter`. The core's tests load a dynamic library linked from the verified macOS static library; on Linux, where no prebuilt library runs, they compile the crate, which needs Rust.
+A Mac build of Crest needs Rust only when the crate's sources differ from the published key. `artifact.lock.json` names that key. Its `content-filter-<key>` release holds one archive per platform family (`apple`, `windows` and `linux`) of the family's static libraries and the header, each with a `.sha256` manifest and a build-provenance attestation from the `Content filter` workflow. The core's builds run `filter:fetch`, which downloads the family's archive once, checks it against its manifest and, when an authenticated GitHub CLI is installed, its attestation with `gh attestation verify`, and keeps it under `CrestCore/artifacts/content-filter`. The core's tests load a dynamic library linked from the verified macOS static library; on Linux, where no prebuilt library runs, they compile the crate, which needs Rust.
 
 If the archive is not published yet and Rust is installed, the library is compiled from source instead. When the crate's sources no longer match the lock's key, as while changing them, a checkout with Rust compiles them and one without stops the build. Three variables change where the library comes from:
 
 | Variable | Effect |
 | --- | --- |
-| `CREST_CONTENT_FILTER_FROM_SOURCE=1` | Always compile from source, as `filter/fetch.py --from-source` does. Needs Rust. |
+| `CREST_CONTENT_FILTER_FROM_SOURCE=1` | Always compile from source, as `filter:fetch --from-source` does. Needs Rust. |
 | `CREST_CONTENT_FILTER_REPOSITORY=owner/name` | Download the archive from another repository's releases, as `--repository` does, such as a fork that published its own. |
 | `CREST_CONTENT_FILTER_ATTESTATION=require` | Stop unless the attestation is checked. Release builds set it. |
 

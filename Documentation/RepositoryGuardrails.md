@@ -16,7 +16,7 @@ For a branch or pull request, include every Swift file changed since a known bas
 mise run lint:swift --base main
 ```
 
-The task, `.config/mise/tasks/lint/swift.py`, only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
+`lint:swift` only invokes strict `swift-format lint`. It never runs formatter write mode and never performs a repository-wide formatting pass. Continuous integration lints every tracked Swift file with `--all`.
 
 ## Versions
 
@@ -98,14 +98,14 @@ mise run notes
 per-version rules, with its version bump and entries in version files, into
 one fragment.
 
-`.config/mise/tasks/release/history.py` turns the notes, the release tags and the
+`release:history` turns the notes, the release tags and the
 version history into one JSON file. The product site,
 [crest-browser/crestbrowser.com](https://github.com/crest-browser/crestbrowser.com),
 renders its `/releases/` pages from that file each time it deploys; its README
 shows how to preview them.
 
 ```sh
-python3 .config/mise/tasks/release/history.py --output build/release-history.json
+mise run release:history --output build/release-history.json
 ```
 
 ## Architecture and Xcode 27 compatibility
@@ -113,7 +113,7 @@ python3 .config/mise/tasks/release/history.py --output build/release-history.jso
 Run:
 
 ```sh
-.config/mise/tasks/lint/architecture.py
+mise run lint:architecture
 ```
 
 The check enforces these high-confidence contracts:
@@ -174,7 +174,7 @@ contracts. These tests do not build the app; they need Python 3.11 or newer,
 Git, zsh, `patch` and a C++ compiler, and the version guard tests also need
 macOS `plutil`.
 
-`.config/mise/tasks/lint/public-source.py` separately inspects the exact Git index and
+`lint:public-source` separately inspects the exact Git index and
 rejects coding-assistant instructions or state, machine-local editor files,
 local environment configuration, and Apple signing or provisioning material.
 The only tracked assistant files are the public `AGENTS.md`, the

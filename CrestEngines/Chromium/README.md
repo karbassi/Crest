@@ -118,7 +118,7 @@ mise run engine:configure --configuration performance --cpu x64 \
 mise run engine:build --output out/CrestBaseline-x64 --jobs 12 --min-free-gib 15
 ```
 
-`engine/fork.py build` does this for every architecture, then merges the
+`engine:fork build` does this for every architecture, then merges the
 browsers into `out/CrestUniversal/Chromium.app` with Chromium's own
 `chrome/installer/mac/universalizer.py` and smoke-tests it as each architecture,
 the others through Rosetta. A second architecture adds a full compile and about
@@ -194,7 +194,7 @@ the overlay, regenerate GN in the same output directory, and rebuild `chrome`.
 Build `CrestChromiumUI` with Xcode and embed that framework plus
 `CrestCore.Native.dylib` in the browser's `Contents/Frameworks` directory. Include
 the retained third-party license and sign the resulting development bundle.
-`.config/mise/tasks/package/chromium-host.py` assembles an independent APFS
+`package:chromium-host` assembles an independent APFS
 clone of the built browser, embeds the two libraries and license, and signs
 the bundle. It requires a new output path outside `/Applications` and the
 repository. A review package drops the default-browser registration.
@@ -691,7 +691,7 @@ uploads succeed. Published artifacts are never overwritten.
 
 A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish:engine --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
 
-`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners, without the registered Mac: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `.config/mise/tasks/engine/hosted.py` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish:engine`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. Run it by hand; it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
+`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners, without the registered Mac: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `engine:hosted` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish:engine`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. Run it by hand; it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
 
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
 and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change
@@ -719,7 +719,7 @@ request's.
 
 It makes the same checks, with the output holding exactly the lock's and the
 host's performance arguments, then zips the runtime files Crest's Windows
-Setup installs (`.config/mise/tasks/package/windows.py` picks them by Chromium's
+Setup installs (`package:windows` picks them by Chromium's
 installer list) in a `Chromium` folder and publishes
 `chromium-engine-win-x64-<key>`, which `windows-release.yml` downloads. Only
 the Mac's scheduled updates leave `--candidate` drafts.
@@ -727,7 +727,7 @@ the Mac's scheduled updates leave `--candidate` drafts.
 The release
 workflows download the engine matching their commit, build the native
 core and `CrestChromiumUIProduct`, and packages the product with
-`package/chromium-host.py --product --distribution`: every executable, library
+`package:chromium-host --product --distribution`: every executable, library
 and bundle is signed innermost first with the hardened runtime and a secure
 timestamp, the renderer and GPU helpers keep Chromium's JIT entitlement, and
 the app receives Crest's resolved entitlements, taken from the WebKit
