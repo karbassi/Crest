@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import chromium_engine  # noqa: E402
@@ -28,7 +27,7 @@ class EngineHostTests(unittest.TestCase):
         for name in chromium_engine.COMMON_INPUTS + chromium_engine.HOST_INPUTS[MAC]:
             if not name.endswith((".json", ".h", ".py")):
                 continue
-            self.write(chromium_engine.MOVED_INPUTS.get(name, name), "{}\n" if name.endswith(".json") else "// input\n")
+            self.write(name,"{}\n" if name.endswith(".json") else "// input\n")
         engine = chromium_engine.ENGINE
         self.write(f"{engine}/Patches/series", "shared.patch\n")
         self.write(f"{engine}/Patches/shared.patch", section("chrome/BUILD.gn", "a", "b"))
@@ -70,17 +69,6 @@ class EngineHostTests(unittest.TestCase):
         self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/app/theme/crest/BRANDING", "COMPANY=Crest\n")
         self.assertEqual(chromium_engine.engine_key(self.repo, WINDOWS),
                          "35853ed00ddcd6dd14d253485a628261bfad23698beb6ff84be53c61332cd0ca")
-
-    def test_moving_an_input_keeps_every_key(self):
-        # A move that changed the key would leave every host without a
-        # published engine; the moved input keeps its name in MOVED_INPUTS.
-        keys = self.keys()
-        overlay = f"{chromium_engine.ENGINE}/Overlay"
-        (self.repo / "Moved").mkdir()
-        (self.repo / overlay).rename(self.repo / "Moved/Overlay")
-        with mock.patch.dict(chromium_engine.MOVED_INPUTS, {overlay: "Moved/Overlay"}):
-            self.assertEqual(self.keys(), keys)
-            self.assertIn("Moved/Overlay", chromium_engine.input_paths(MAC, self.repo))
 
     def test_a_shared_change_rekeys_every_host(self):
         mac, windows = self.keys()

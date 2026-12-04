@@ -64,10 +64,6 @@ HOST_INPUTS = {
     MAC: ("CrestEngines/Chromium/Apple/CrestChromiumHost.h",),
     WINDOWS: ("CrestEngines/Chromium/Hosts/win-x64.json",),
 }
-# Where an input lives now when it has moved since it became an input, by its
-# name. The key hashes each input under its name, so a move adds an entry here
-# and every host's key, and the engine published under it, stays as it was.
-MOVED_INPUTS = {}
 
 
 def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
@@ -77,16 +73,6 @@ def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
     return (*COMMON_INPUTS, *HOST_INPUTS[host], *(f"{LAYERS}/{name}" for name in host_layers(host, repo)))
 
 
-def input_paths(host: str = MAC, repo: Path = REPO) -> tuple:
-    """Where each of `host`'s inputs lives now, relative to the checkout."""
-    return tuple(MOVED_INPUTS.get(name, name) for name in inputs(host, repo))
-
-
-# Where the Mac engine's inputs live, which callers that predate hosts read:
-# a later checkout extracts them from a release's tree to key its engine.
-INPUTS = input_paths(MAC)
-
-
 def unknown_engine_helpers(helpers) -> list:
     """The names among `helpers`, paths to helper apps, that are no known kind."""
     return sorted(path.name for path in helpers if path.stem.startswith(ENGINE_HELPER_NAME)
@@ -94,7 +80,7 @@ def unknown_engine_helpers(helpers) -> list:
 
 
 def engine_key(repo: Path, host: str = MAC) -> str:
-    return input_key(repo, inputs(host, repo), MOVED_INPUTS, "engine")
+    return input_key(repo, inputs(host, repo), "engine")
 
 
 def reversed_patch(text: str) -> str:

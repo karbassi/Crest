@@ -22,17 +22,13 @@ import subprocess
 import sys
 
 import chromium_engine
+from chromium_fork import Workspace
 import chromium_host
-
-
-def mac_workspace(workspace: Path):
-    from chromium_fork import Workspace
-    return Workspace(workspace)
 
 
 def default_source(workspace: Path, host: str) -> Path:
     if host == chromium_engine.MAC:
-        return mac_workspace(workspace).source
+        return Workspace(workspace).source
     return workspace / chromium_engine.engine_key(chromium_engine.REPO, host)[:16] / "src"
 
 
@@ -57,7 +53,7 @@ def run(step: str, arguments) -> int:
     workspace, host, rest = options(arguments)
     source = default_source(workspace, host)
     if host == chromium_engine.MAC and (step == "prepare" or (step == "apply" and rest == ["--apply"])):
-        tree = mac_workspace(workspace)
+        tree = Workspace(workspace)
         try:
             if step == "prepare":
                 tree.prepare()

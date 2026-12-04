@@ -671,9 +671,7 @@ App signing jobs download the published engine and build Crest's UI.
 `.config/mise/lib/chromium_engine.py` names it by a key over every engine
 input: the source lock, the host patch and its input hashes, the overlay, the
 host header and the scripts that prepare, configure and build it. The key
-hashes each input under its name, the path it had when it became an input, so
-moving one only adds it to `MOVED_INPUTS` in `chromium_engine.py` and needs no
-new engine. `mise run engine:affected` lists the hosts whose key a branch
+hashes each input under its path, so moving one needs a new engine. `mise run engine:affected` lists the hosts whose key a branch
 changes; name them in the pull request. After changing any input, apply the
 host, build every architecture, and publish the universal engine from the
 build Mac. Publishing is a maintainer's step, never a task. The publisher

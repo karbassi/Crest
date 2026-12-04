@@ -27,8 +27,8 @@ from content_filter_recipe import (  # noqa: F401
 from input_key import input_key
 
 LOCK = f"{CRATE}/artifact.lock.json"
-# Everything compiled into the content filter, by name.
-INPUT_NAMES = (
+# Everything compiled into the content filter.
+INPUTS = (
     f"{CRATE}/Cargo.toml",
     f"{CRATE}/Cargo.lock",
     f"{CRATE}/rust-toolchain.toml",
@@ -36,16 +36,10 @@ INPUT_NAMES = (
     f"{CRATE}/include",
     ".config/mise/lib/content_filter_recipe.py",
 )
-# Where an input lives now when it has moved since it became an input, by its
-# name. The key hashes each input under its name, so a move adds an entry here
-# and the key, and the archive published under it, stays as it was.
-MOVED_INPUTS = {}
-# Where each input lives now, which the core's Xcode build watches.
-INPUTS = tuple(MOVED_INPUTS.get(name, name) for name in INPUT_NAMES)
 
 
 def artifact_key(repo: Path = REPOSITORY) -> str:
-    return input_key(repo, INPUT_NAMES, MOVED_INPUTS, "content filter")
+    return input_key(repo, INPUTS, "content filter")
 
 
 def release_tag(key: str) -> str:

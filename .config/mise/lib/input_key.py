@@ -1,11 +1,8 @@
 """The key a prebuilt artifact is published under: a hash of its inputs.
 
-The Chromium engine and the content filter each name their inputs. The key
-hashes every file of every input under the input's name, never under where
-the file lives now, so moving an input only updates its entry in the
-artifact's map of moved inputs and leaves the key, and the published
-artifact it names, as they were. An input's name is the path it had when it
-became an input.
+The Chromium engine and the content filter each name their inputs, by path
+from the repository root. The key hashes every file of every input under that
+path, so moving an input changes the key and needs the artifact published again.
 """
 import hashlib
 from pathlib import Path
@@ -23,8 +20,8 @@ def repository_root(start) -> Path:
                  if (folder / "CrestEngines/Chromium/source.lock.json").is_file()), here)
 
 
-def input_key(repo: Path, names, moved: dict, kind: str) -> str:
-    """The key over `names`, each read from where `moved` says it is now.
+def input_key(repo: Path, names, kind: str) -> str:
+    """The key over `names`, paths relative to `repo`.
 
     A directory's files are hashed in the order the Mac and Linux sort their
     paths, case and all: Windows compares paths without case and would hash
@@ -32,7 +29,7 @@ def input_key(repo: Path, names, moved: dict, kind: str) -> str:
     """
     digest = hashlib.sha256()
     for name in names:
-        path = repo / moved.get(name, name)
+        path = repo / name
         files = sorted((p for p in path.rglob("*") if p.is_file()),
                        key=lambda p: p.relative_to(path).parts) if path.is_dir() else [path]
         if not files or not files[0].is_file():

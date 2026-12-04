@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import hashlib
 import html
 import http.server
@@ -212,6 +211,7 @@ def timed(timings, step):
 
 @contextlib.contextmanager
 def exclusive_workspace(root):
+    import fcntl  # Here, not at the top: Windows has no fcntl and imports the rest of this module.
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".crest-build.lock").open("a+") as stream:
         try:

@@ -40,18 +40,16 @@ from dataclasses import dataclass
 import json
 import pathlib
 import re
-import sys
 from typing import Iterable, Mapping, Optional
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from crest_version import (  # noqa: E402
+from crest_version import (
     MainCommit,
     Version,
     VersionError,
     place,
     read_blobs,
 )
-from crest_version import run_git as git  # noqa: E402
+from crest_version import run_git as git
 
 
 CATALOG_DIRECTORY = "Documentation/ReleaseNotes"

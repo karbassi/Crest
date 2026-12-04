@@ -25,7 +25,6 @@ picked as Crest's Windows package picks them, zipped in a `Chromium` folder.
 """
 import argparse
 from contextlib import nullcontext
-import hashlib
 import importlib.util
 import json
 import os
@@ -38,9 +37,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import chromium_engine  # noqa: E402
+import chromium_fork  # noqa: E402
+from chromium_fork import REPOSITORY, sha256  # noqa: E402
 import chromium_host  # noqa: E402
-
-REPOSITORY = "crest-browser/Crest"
 
 
 def candidate_tag(key: str) -> str:
@@ -55,18 +54,6 @@ def run(*command, **kwargs):
 
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
-
-
-def sha256(path):
-    with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def mac_fork():
-    """The Mac's fork maintenance, which merges its universal engine and locks
-    its managed workspaces with POSIX file locks, so only the Mac loads it."""
-    import chromium_fork
-    return chromium_fork
 
 
 def main():
@@ -97,7 +84,7 @@ def main():
     # A managed source is <workspace>/sources/<preparation key>/src.
     managed = source.parent / "prepared.json"
     mac = args.host == chromium_engine.MAC
-    guard = mac_fork().exclusive_workspace(source.parents[2]) if mac and managed.is_file() else nullcontext()
+    guard = chromium_fork.exclusive_workspace(source.parents[2]) if mac and managed.is_file() else nullcontext()
     with guard:
         publish(args)
 
@@ -110,7 +97,7 @@ def publish(args):
     lock = read_json(repo / "CrestEngines/Chromium/source.lock.json")
     if mac:
         for cpu in lock["architectures"]:
-            if not mac_fork().performance_configuration_matches(source, lock, cpu=cpu):
+            if not chromium_fork.performance_configuration_matches(source, lock, cpu=cpu):
                 raise SystemExit(f"Published engines require the pinned performance configuration, SDK and PGO "
                                  f"profile for {cpu}")
         outputs = [architecture["output"] for architecture in lock["architectures"].values()]
@@ -153,8 +140,8 @@ def publish(args):
         # they built, every executable must hold every architecture, and the
         # browser executable must be Crest's own entry point.
         try:
-            browser = mac_fork().universal_engine(source, lock)
-            mac_fork().require_crest_launch(browser)
+            browser = chromium_fork.universal_engine(source, lock)
+            chromium_fork.require_crest_launch(browser)
         except ValueError as error:
             raise SystemExit(str(error)) from None
         helpers = browser.glob("Contents/Frameworks/*.framework/Versions/*/Helpers/*.app")
