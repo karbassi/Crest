@@ -22,7 +22,7 @@ dotnet test tests/CrestCore.Tests --nologo
 dotnet publish src/CrestCore.Native -c Release -r iossimulator-arm64 \
     -p:PublishAotUsingRuntimePack=true -o "$build_root/core" --nologo
 cd "$repo_root"
-python3 .config/mise/tasks/package/apple-core.py \
+mise run package:apple-core \
     --library "$build_root/core/CrestCore.Native.dylib" \
     --output "$build_root/frameworks/CrestCoreABI.framework" --platform iphonesimulator
 xcodebuild -project Crest.xcodeproj -scheme CrestMobileNativeCore -configuration Debug \

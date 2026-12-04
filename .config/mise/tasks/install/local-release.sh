@@ -126,8 +126,8 @@ if [[ -n "${CREST_CHROMIUM_APP:-}" ]]; then
   engine_path="$(cd "$CREST_CHROMIUM_APP" 2>/dev/null && pwd -P || echo "$CREST_CHROMIUM_APP")"
   engine_label="local engine at $engine_path"
 else
-  engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
-  engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
+  engine_tag="$(mise run --quiet engine:key tag)"
+  engine_asset="$(mise run --quiet engine:key asset)"
   engine_path="$engine_cache_root/$engine_tag/Chromium.app"
   engine_label="$engine_tag"
   if [[ ! -d "$engine_path" ]]; then
@@ -201,7 +201,7 @@ fi
 
 # --- Crest: the native core and interface framework, packaged with the
 # engine. ---
-python3 .config/mise/tasks/package/mac-core.py >/dev/null
+mise run --quiet package:mac-core >/dev/null
 core_library="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
 for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
 
@@ -226,7 +226,7 @@ for entry in crest_chromium_ui_start crest_native_host_run; do
 done
 
 mkdir -p "$(dirname "$built_application_path")"
-CREST_DEFAULT_UPDATE_CHANNEL=development python3 .config/mise/tasks/package/chromium-host.py \
+CREST_DEFAULT_UPDATE_CHANNEL=development mise run package:chromium-host \
   --browser "$engine_path" \
   --product \
   --distribution \

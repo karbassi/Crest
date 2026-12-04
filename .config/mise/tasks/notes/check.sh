@@ -4,4 +4,4 @@
 #USAGE flag "--base <ref>" default="origin/main" help="The branch the pull request merges into"
 set -euo pipefail
 
-exec python .config/mise/tasks/notes/_default.py --pull-request "${usage_base:?}"
+exec mise run notes --pull-request "${usage_base:?}"
