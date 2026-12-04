@@ -978,7 +978,12 @@ def check_renders_page(browser, scratch, timeout=30, machine=None):
                     if not selector.get_map():
                         break
             if b"<title>crest-42</title>" not in output:
-                raise ValueError(f"Engine JavaScript smoke check failed: {errors[-2000:].decode(errors='replace')}")
+                waited = timeout - max(0, deadline - time.monotonic())
+                status = process.poll()
+                ending = "still running" if status is None else f"exited with status {status}"
+                raise ValueError(f"Engine JavaScript smoke check failed as {machine or platform.machine()} after "
+                                 f"{waited:.0f} of {timeout} s, {ending}.\nOutput: "
+                                 f"{output[-1000:].decode(errors='replace')}\nErrors: {errors[-2000:].decode(errors='replace')}")
         finally:
             # macOS helpers can keep output pipes open after dump-dom completes.
             # This checks rendering, then explicitly closes only its own process group.
