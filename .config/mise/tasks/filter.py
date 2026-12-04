@@ -25,15 +25,13 @@ def build(repo: Path, output: Path, family: str) -> dict:
     the archive's `.sha256` manifest. Answers what the archive holds."""
     key = artifact_key(repo)
     entry = package(repo, output / asset_name(key, family), family)
-    # Path.write_text takes no newline before Python 3.10.
-    with (output / checksum_name(key, family)).open("w", encoding="utf-8", newline="\n") as stream:
-        stream.write(checksum_text(entry["sha256"], entry["archive"]))
+    (output / checksum_name(key, family)).write_text(
+        checksum_text(entry["sha256"], entry["archive"]), encoding="utf-8", newline="\n")
     return entry
 
 
 def write_lock(key: str, repo: Path = REPOSITORY):
-    with (repo / LOCK).open("w", encoding="utf-8", newline="\n") as stream:
-        stream.write(json.dumps({"key": key}, indent=2) + "\n")
+    (repo / LOCK).write_text(json.dumps({"key": key}, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 NOTICES = "ThirdParty/ContentFilter-LICENSES.txt"

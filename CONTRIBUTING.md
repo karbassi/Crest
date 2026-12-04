@@ -28,7 +28,7 @@ r/CrestBrowser and Discord.
 
 1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets. `swift-format` ships with Xcode; the checks call it through `xcrun`.
 2. Install [mise](https://mise.jdx.dev); building in Xcode needs it too, since the core's build phases run through `Config/mise-run.sh`, which gives them mise's Python. It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, ripgrep and XcodeGen in `.config/mise/config.toml`.
-3. From the repository root, run `mise trust`, then `mise install`.
+3. From the repository root, run `mise trust`, then `mise install`. If your shell sets `CARGO_HOME` or `RUSTUP_HOME`, also set mise's `rust.cargo_home` and `rust.rustup_home` settings to the same folders in your global mise config: Xcode's build phases don't see your shell's variables, and the core build needs mise's Rust when it compiles the content filter from source.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
 `mise tasks` lists the other tasks, and `mise tasks --hidden` adds the ones CI, Xcode and MSBuild run. Each is its own executable file under `.config/mise/tasks/`, and its folder is its namespace: `lint/dotnet.sh` is `mise run lint:dotnet`.
