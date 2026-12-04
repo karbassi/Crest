@@ -38,7 +38,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import chromium_engine  # noqa: E402
 import chromium_fork  # noqa: E402
-from chromium_fork import REPOSITORY, sha256  # noqa: E402
+from chromium_fork import REPOSITORY  # noqa: E402
+from chromium_host import sha256  # noqa: E402
 import chromium_host  # noqa: E402
 
 
@@ -121,11 +122,7 @@ def publish(args):
         for path in overlay.rglob("*"):
             if path.is_file() and (source / path.relative_to(overlay)).read_bytes() != path.read_bytes():
                 raise SystemExit(f"The checkout's overlay differs from the branch: {path.relative_to(overlay)}")
-    headers = [repo / "CrestEngines/Chromium/Apple/CrestChromiumHost.h",
-               repo / "CrestCore/native/ContentFilter/include/crest_content_filter.h"]
-    headers += [repo / "CrestContracts/include" / name for name in
-                ("crest_core.h", "crest_app.h", "crest_engine.h", "crest_engine_contract.h")]
-    for header in headers:
+    for header in (repo / name for name in chromium_host.headers(host)):
         if (source / "chrome/browser/ui/crest" / header.name).read_bytes() != header.read_bytes():
             raise SystemExit(f"The checkout's contract header differs from the branch: {header.name}")
 

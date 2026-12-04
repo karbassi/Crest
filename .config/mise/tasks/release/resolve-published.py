@@ -23,7 +23,6 @@ import re
 import sys
 import urllib.parse
 import xml.etree.ElementTree as ElementTree
-from typing import Optional
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import Version, VersionError  # noqa: E402
@@ -41,13 +40,13 @@ class Publication:
     """An item a channel's appcast offers."""
 
     # None when the item names no strict version.
-    version: Optional[Version]
+    version: Version | None
     # The source commit's prefix, from the installer's name; Stable installers name none.
-    commit_prefix: Optional[str]
+    commit_prefix: str | None
     release_tag: str
 
     @property
-    def branch_slug(self) -> Optional[str]:
+    def branch_slug(self) -> str | None:
         """The branch an experimental release was built from."""
         match = EXPERIMENTAL_TAG.fullmatch(self.release_tag)
         return match.group("branch") if match else None
@@ -80,7 +79,7 @@ def publications(appcast: str, channel: str) -> list[Publication]:
         match = asset_pattern.fullmatch(path.name)
         text = (item.findtext(version_element) or enclosure.get(version_element) or "").strip()
         try:
-            version: Optional[Version] = Version.parse(text)
+            version: Version | None = Version.parse(text)
         except VersionError:
             version = None
         found.append(Publication(version, match.group(1) if match else None, path.parent.name))
@@ -96,8 +95,8 @@ def newer_than_published(
     channel: str,
     version: Version,
     source_sha: str,
-    branch_slug: Optional[str] = None,
-) -> Optional[str]:
+    branch_slug: str | None = None,
+) -> str | None:
     """None when `version` may be published, a note on a tolerated tie, or a refusal as VersionError."""
     items = [item for item in publications(appcast, channel) if item.version is not None]
     if branch_slug is not None:

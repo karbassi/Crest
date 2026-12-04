@@ -16,7 +16,7 @@ import subprocess
 
 # The build steps combine patches this way, so the code lives in chromium_host.py, which the key hashes.
 from chromium_host import (  # noqa: F401
-    LAYERS, MAC, REPO, WINDOWS, host_layers, host_patch, layer_roots, patch_sections)
+    HEADERS, LAYERS, MAC, MAC_HEADER, REPO, WINDOWS, host_layers, host_patch, layer_roots, patch_sections)
 from input_key import input_key
 
 # Every helper app an engine may contain, by what follows "Chromium Helper" in
@@ -52,16 +52,12 @@ COMMON_INPUTS = (
     "CrestEngines/Chromium/host-inputs.json",
     "CrestEngines/Chromium/Patches",
     "CrestEngines/Chromium/Overlay",
-    "CrestContracts/include/crest_core.h",
-    "CrestContracts/include/crest_app.h",
-    "CrestContracts/include/crest_engine.h",
-    "CrestContracts/include/crest_engine_contract.h",
-    "CrestCore/native/ContentFilter/include/crest_content_filter.h",
+    *HEADERS,
     *STEPS.values(),
     ".config/mise/lib/chromium_host.py",
 )
 HOST_INPUTS = {
-    MAC: ("CrestEngines/Chromium/Apple/CrestChromiumHost.h",),
+    MAC: (MAC_HEADER,),
     WINDOWS: ("CrestEngines/Chromium/Hosts/win-x64.json",),
 }
 

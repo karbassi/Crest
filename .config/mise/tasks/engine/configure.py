@@ -15,7 +15,6 @@ architecture in out/CrestBaseline.
 """
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -87,9 +86,7 @@ def main():
         profile_name = (source / architecture["pgoProfileFile"]).read_text().strip()
         if profile_name != architecture["pgoProfile"] or profile.name != profile_name:
             parser.error("PGO profile does not match the pinned Chromium source")
-        with profile.open("rb") as stream:
-            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
-        if checksum != architecture["pgoSHA256"]:
+        if chromium_host.sha256(profile) != architecture["pgoSHA256"]:
             parser.error("PGO profile checksum does not match the lock")
         if not (source / "v8/tools/builtins-pgo/profiles/x64.profile").is_file():
             parser.error("V8 builtin optimization profile is missing")

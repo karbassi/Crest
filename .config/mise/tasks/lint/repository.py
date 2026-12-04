@@ -23,7 +23,6 @@ import os
 import pathlib
 import re
 import sys
-from typing import List, Optional
 
 
 # This file is .config/mise/tasks/lint/repository.py.
@@ -54,7 +53,7 @@ class ProjectIdentity:
         self.project = project
         self.lines = project.splitlines()
 
-    def target_settings(self, target: str, key: str) -> List[str]:
+    def target_settings(self, target: str, key: str) -> list[str]:
         """Every value `target` gives `key`, without quotes: its base setting and any configuration's override.
 
         Only the target's own block under `targets:` counts, since other
@@ -99,7 +98,7 @@ GENERATED_DIRECTORIES = ("DerivedData", "build", ".build", ".swiftpm")
 GENERATED_PATTERNS = ("*.xcresult", "*.xctestproducts", "*.xcarchive", "*.ipa", "*.dSYM", "*.dSYM.zip")
 
 
-def generated_paths(root: str) -> List[str]:
+def generated_paths(root: str) -> list[str]:
     """The build output under `root`, outside its .git."""
     paths = [os.path.join(root, name) for name in GENERATED_DIRECTORIES if os.path.exists(os.path.join(root, name))]
     for directory, directories, files in os.walk(root):
@@ -112,7 +111,7 @@ def generated_paths(root: str) -> List[str]:
     return paths
 
 
-def check_cache_hygiene(root: Optional[str]) -> None:
+def check_cache_hygiene(root: str | None) -> None:
     root = root or str(REPOSITORY_ROOT)
     if not os.path.isdir(root):
         raise CheckFailed(f"Cache-hygiene root does not exist: {root}")

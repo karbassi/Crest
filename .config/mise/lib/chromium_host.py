@@ -8,6 +8,7 @@ itself, which predates hosts; every other host has a profile in
 dependencies a Linux-exported source archive lacks for it, and its build
 arguments. It also combines a host's patches in the order `engine:apply` installs them.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
 
 from input_key import repository_root
 
@@ -23,6 +26,17 @@ REPO = repository_root(__file__)
 LAYERS = "CrestEngines/Chromium/Layers"
 MAC = "mac-arm64"
 WINDOWS = "win-x64"
+# What engine:apply copies into chrome/browser/ui/crest for every host: the
+# engine contract the binding implements and the content filter's C interface.
+HEADERS = (
+    "CrestContracts/include/crest_core.h",
+    "CrestContracts/include/crest_app.h",
+    "CrestContracts/include/crest_engine.h",
+    "CrestContracts/include/crest_engine_contract.h",
+    "CrestCore/native/ContentFilter/include/crest_content_filter.h",
+)
+# The Mac's host header, which only the Mac's build compiles.
+MAC_HEADER = "CrestEngines/Chromium/Apple/CrestChromiumHost.h"
 
 # A tarball build: what gclient sets for a checkout that is not a Git tree.
 MAC_DEPS_VARIABLES = {"host_os": "mac", "host_cpu": "arm64", "checkout_mac": True, "checkout_arm64": True,
@@ -110,6 +124,45 @@ def host_patch(repo: Path, host: str = MAC) -> str:
     earlier ones' result, so reversing the host reverses the sections' order.
     """
     return "".join(layer_patch(root) for root in layer_roots(host, repo))
+
+
+def headers(host: str) -> tuple:
+    """The headers engine:apply copies into `host`'s source."""
+    return (*HEADERS, MAC_HEADER) if host == MAC else HEADERS
+
+
+def sha256(path) -> str:
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def fetch(url: str, destination: Path, digest: str | None = None) -> Path:
+    """`url` downloaded to `destination` once, checked against its SHA-256 `digest` when given. Each
+    download writes a temporary file of its own and installs it whole, so concurrent runs never share one."""
+    if destination.is_file() and (digest is None or sha256(destination) == digest):
+        return destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(dir=destination.parent, prefix=destination.name + ".", suffix=".partial")
+    partial = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as output, urllib.request.urlopen(url, timeout=300) as response:
+            shutil.copyfileobj(response, output)
+        if digest is not None and sha256(partial) != digest:
+            raise ValueError(f"Downloaded file does not match its pinned digest: {url}")
+        partial.replace(destination)
+    finally:
+        partial.unlink(missing_ok=True)
+    return destination
+
+
+def building() -> bool:
+    """Whether a Ninja build of a Chromium tree is running. Windows lists no
+    process's arguments without elevation, so there any Ninja counts."""
+    if os.name == "nt":
+        processes = subprocess.check_output(["tasklist", "/FI", "IMAGENAME eq ninja.exe", "/FO", "CSV", "/NH"], text=True)
+        return "ninja.exe" in processes.lower()
+    processes = subprocess.check_output(["ps", "-axo", "comm=,args="], text=True)
+    return any("ninja" in line.split()[0] and "CrestBaseline" in line for line in processes.splitlines() if line.split())
 
 
 def executable(name: str, host: str) -> str:

@@ -24,7 +24,7 @@ import urllib.request
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from chromium_fork import (ADVANCING, COMPILED, ENGINE, PREPARE_FREE_GIB, REPO, Workspace, building, download,
+from chromium_fork import (ADVANCING, COMPILED, ENGINE, PREPARE_FREE_GIB, REPO, Workspace, building, fetch,
                            download_profile, exclusive_workspace, prune_downloads, prune_sources, read_json,
                            release_feed, release_notes, release_version, remember_host_times, remove_path, run,
                            select_update, sha256, stable_milestone, timed, upstream_releases, write_json)
@@ -334,10 +334,7 @@ def candidate_lock(repo, root, version):
     lock["chromium"] = {"version": version, "sourceArchive": url,
                         "hashManifest": manifest, "sourceArchiveSha256": checksums[0][0]}
     archive = root / "downloads" / url.rsplit("/", 1)[1]
-    if not archive.is_file() or sha256(archive) != checksums[0][0]:
-        download(url, archive)
-        if sha256(archive) != checksums[0][0]:
-            raise ValueError("Chromium source archive does not match its published manifest")
+    fetch(url, archive, checksums[0][0])
     # The archive's own DEPS names the CIPD tool versions and the PGO profile.
     deps = ("src/", "src/third_party/dawn/", "src/third_party/devtools-frontend/src/")
     profile_files = {cpu: "src/" + architecture["pgoProfileFile"] for cpu, architecture in lock["architectures"].items()}
@@ -517,10 +514,7 @@ def plan_update(repo, root, version, allow_major=False, report=None):
     report.mkdir(parents=True, exist_ok=True)
     candidate = candidate_lock(repo, root, version)
     pinned_archive = root / "downloads" / Path(lock["chromium"]["sourceArchive"]).name
-    if not pinned_archive.is_file() or sha256(pinned_archive) != lock["chromium"]["sourceArchiveSha256"]:
-        download(lock["chromium"]["sourceArchive"], pinned_archive)
-        if sha256(pinned_archive) != lock["chromium"]["sourceArchiveSha256"]:
-            raise ValueError("The pinned source archive does not match the lock")
+    fetch(lock["chromium"]["sourceArchive"], pinned_archive, lock["chromium"]["sourceArchiveSha256"])
     release_archive = root / "downloads" / Path(candidate["chromium"]["sourceArchive"]).name
     patched = list(dict.fromkeys(path for path, _ in chromium_engine.patch_sections(chromium_engine.host_patch(repo))))
     overlay = repo / ENGINE / "Overlay"

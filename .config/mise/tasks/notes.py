@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import pathlib
 import sys
-from typing import Optional
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 from crest_version import VERSION_FILE_PATH, Version, VersionError  # noqa: E402
@@ -174,7 +173,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
     return tuple(added)
 
 
-def added_write_up(repository_root: pathlib.Path, ref: str) -> Optional[str]:
+def added_write_up(repository_root: pathlib.Path, ref: str) -> str | None:
     """The Stable write-up `ref` adds to its first parent, relative to the
     catalog directory; None when it adds none. It reads only `ref` and its
     parent, so a checkout two commits deep answers it.

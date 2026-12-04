@@ -12,7 +12,7 @@ import subprocess
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from chromium_fork import REPO, REPOSITORY, RUNNER_WORK, download, run, sha256, validate_workspace
+from chromium_fork import REPO, REPOSITORY, RUNNER_WORK, fetch, run, validate_workspace
 
 
 def main():
@@ -34,8 +34,9 @@ def main():
         parser.error("GitHub did not return one checksum-pinned macOS ARM64 runner")
     asset = assets[0]
     archive = root / "downloads" / asset["name"]
-    download(asset["browser_download_url"], archive)
-    if sha256(archive) != asset["digest"].removeprefix("sha256:"):
+    try:
+        fetch(asset["browser_download_url"], archive, asset["digest"].removeprefix("sha256:"))
+    except ValueError:
         parser.error("GitHub runner checksum verification failed")
     runner.mkdir(parents=True, exist_ok=True)
     run("tar", "-xzf", archive, "-C", runner)

@@ -38,7 +38,6 @@ from dataclasses import dataclass
 import pathlib
 import re
 import subprocess
-from typing import Optional
 
 
 VERSION_FILE_PATH = "Config/Version.xcconfig"
@@ -62,14 +61,14 @@ class Version:
     patch: int
 
     @classmethod
-    def parse(cls, text: str) -> "Version":
+    def parse(cls, text: str) -> Version:
         match = VERSION.fullmatch(text)
         if match is None:
             raise VersionError(f"'{text}' is not a strict X.Y.Z version")
         return cls(*(int(part) for part in match.groups()))
 
     @classmethod
-    def from_version_file(cls, contents: str, source: str) -> "Version":
+    def from_version_file(cls, contents: str, source: str) -> Version:
         match = MARKETING_VERSION.search(contents)
         if match is None:
             raise VersionError(f"{source} does not define MARKETING_VERSION")
@@ -79,7 +78,7 @@ class Version:
     def line(self) -> str:
         return f"{self.major}.{self.minor}"
 
-    def advanced(self, count: int) -> "Version":
+    def advanced(self, count: int) -> Version:
         """The version `count` patches further along the same line."""
         return Version(self.major, self.minor, self.patch + count)
 
@@ -105,7 +104,7 @@ class VersionHistory:
         self.by_sha = {commit.sha: commit for commit in commits}
 
     @classmethod
-    def read(cls, repository_root: pathlib.Path, tip: str) -> "VersionHistory":
+    def read(cls, repository_root: pathlib.Path, tip: str) -> VersionHistory:
         if git(repository_root, "rev-parse", "--is-shallow-repository") == "true":
             raise VersionError(
                 "Crest's version is counted over the full history; "
@@ -119,7 +118,7 @@ class VersionHistory:
         values = dict(zip(touching, version_file_values(repository_root, touching)))
 
         commits = []
-        anchor: Optional[Version] = None
+        anchor: Version | None = None
         offset = 0
         for sha, date in chain:
             value = values.get(sha)
@@ -173,7 +172,7 @@ def has_ref(repository_root: pathlib.Path, ref: str) -> bool:
     return run_git(repository_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode == 0
 
 
-def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[Optional[str]]:
+def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[str | None]:
     """The contents of each git object, read in one batch; None for one that is missing."""
     if not objects:
         return []
@@ -183,7 +182,7 @@ def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[Option
         capture_output=True,
         input="".join(f"{name}\n" for name in objects).encode(),
     ).stdout
-    contents: list[Optional[str]] = []
+    contents: list[str | None] = []
     offset = 0
     for _ in objects:
         header_end = output.index(b"\n", offset)
@@ -198,9 +197,9 @@ def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[Option
     return contents
 
 
-def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Optional[Version]]:
+def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Version | None]:
     """MARKETING_VERSION in each commit, read in one batch; None where the file is absent or invalid."""
-    values: list[Optional[Version]] = []
+    values: list[Version | None] = []
     for contents in read_blobs(repository_root, [f"{commit}:{VERSION_FILE_PATH}" for commit in commits]):
         try:
             values.append(None if contents is None else Version.from_version_file(contents, VERSION_FILE_PATH))
@@ -209,7 +208,7 @@ def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> li
     return values
 
 
-def main_ref(repository_root: pathlib.Path, requested: Optional[str]) -> Optional[str]:
+def main_ref(repository_root: pathlib.Path, requested: str | None) -> str | None:
     if requested is not None:
         if not has_ref(repository_root, requested):
             raise VersionError(f"main ref {requested} does not exist")
@@ -220,7 +219,7 @@ def main_ref(repository_root: pathlib.Path, requested: Optional[str]) -> Optiona
 # MARK: - Placement
 
 
-def place(repository_root: pathlib.Path, ref: str = "HEAD", main: Optional[str] = None) -> Placement:
+def place(repository_root: pathlib.Path, ref: str = "HEAD", main: str | None = None) -> Placement:
     """The main commit whose version `ref` carries."""
     sha = git(repository_root, "rev-parse", f"{ref}^{{commit}}")
     tip = main_ref(repository_root, main) or sha

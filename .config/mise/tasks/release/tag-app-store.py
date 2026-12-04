@@ -31,7 +31,6 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
-from typing import Optional
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import Version, VersionError, VersionHistory, main_ref  # noqa: E402
@@ -75,7 +74,7 @@ def encoded(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
-def token(key_id: str, issuer: str, private_key: bytes, now: Optional[int] = None) -> str:
+def token(key_id: str, issuer: str, private_key: bytes, now: int | None = None) -> str:
     """An ES256 token for the App Store Connect API, valid for ten minutes."""
     now = int(time.time()) if now is None else now
     header = encoded(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
@@ -97,7 +96,7 @@ def get(path: str, bearer: str, query: dict[str, str]) -> dict:
         return json.load(response)
 
 
-def live_version(versions: dict) -> Optional[str]:
+def live_version(versions: dict) -> str | None:
     """The version string of the iOS version ready for distribution in an
     appStoreVersions response, or None while none is."""
     for version in versions.get("data", []):
@@ -108,7 +107,7 @@ def live_version(versions: dict) -> Optional[str]:
     return None
 
 
-def fetch_live_version() -> Optional[str]:
+def fetch_live_version() -> str | None:
     try:
         key_id = os.environ["APP_STORE_CONNECT_API_KEY_ID"]
         issuer = os.environ["APP_STORE_CONNECT_API_ISSUER_ID"]
@@ -134,7 +133,7 @@ def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess[str]
     return subprocess.run(["git", "-C", str(REPOSITORY_ROOT), *arguments], capture_output=True, text=True, check=check)
 
 
-def version_commit(repository_root: pathlib.Path, version: str, main: Optional[str] = None) -> str:
+def version_commit(repository_root: pathlib.Path, version: str, main: str | None = None) -> str:
     """The commit on main's first-parent history that carries `version`."""
     tip = main_ref(repository_root, main)
     if tip is None:

@@ -25,6 +25,7 @@ import urllib.request
 import affected_prebuilts
 import chromium_engine
 from chromium_engine import ENGINE, REPO
+from chromium_host import building, fetch, sha256  # noqa: F401
 
 REPOSITORY = "crest-browser/Crest"
 # The directory the workspace's Actions runner works in.
@@ -85,11 +86,6 @@ COMPILED = (".c", ".cc", ".cpp", ".m", ".mm")
 def run(*args, cwd=None, capture=False):
     return subprocess.run([str(arg) for arg in args], cwd=cwd, check=True,
                           text=True, capture_output=capture).stdout
-
-
-def sha256(path):
-    with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def read_json(path):
@@ -191,12 +187,6 @@ def remove_path(path):
         shutil.rmtree(path)
     elif path.exists() or path.is_symlink():
         path.unlink()
-
-
-def building():
-    """Whether a Ninja build of a Chromium tree is running, managed or not."""
-    processes = run("ps", "-axo", "comm=,args=", capture=True)
-    return any("ninja" in line.split()[0] and "CrestBaseline" in line for line in processes.splitlines() if line.split())
 
 
 @contextlib.contextmanager
@@ -844,30 +834,12 @@ def performance_configuration_matches(source, lock, sdk=None, cpu="arm64"):
             and (source / architecture["pgoProfileFile"]).read_text().strip() == profile.name)
 
 
-def download(url, destination):
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    # Planning downloads without the workspace lock, so each download writes
-    # its own file and installs it whole.
-    descriptor, name = tempfile.mkstemp(dir=destination.parent, prefix=destination.name + ".", suffix=".partial")
-    partial = Path(name)
-    try:
-        with os.fdopen(descriptor, "wb") as output, urllib.request.urlopen(url, timeout=120) as response:
-            shutil.copyfileobj(response, output)
-        partial.replace(destination)
-    finally:
-        partial.unlink(missing_ok=True)
-
-
 def download_profile(root, inputs):
     name = inputs["pgoProfile"]
     if Path(name).name != name or not re.fullmatch(r"[A-Za-z0-9.-]+\.profdata", name):
         raise ValueError("Invalid PGO profile name")
-    profile = root / "profiles" / name
-    if not profile.exists():
-        download(f"https://storage.googleapis.com/chromium-optimization-profiles/pgo_profiles/{name}", profile)
-    if inputs.get("pgoSHA256") and sha256(profile) != inputs["pgoSHA256"]:
-        raise ValueError("PGO checksum differs from source.lock.json")
-    return profile
+    return fetch(f"https://storage.googleapis.com/chromium-optimization-profiles/pgo_profiles/{name}",
+                 root / "profiles" / name, inputs.get("pgoSHA256") or None)
 
 
 def noted_versions(text):

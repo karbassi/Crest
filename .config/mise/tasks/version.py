@@ -18,7 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from typing import NoReturn, Optional
+from typing import NoReturn
 
 # This file is .config/mise/tasks/version.py.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
@@ -143,7 +143,7 @@ class VersionMetadata:
             raise VersionError(f"{relative_path} must substitute $(CURRENT_PROJECT_VERSION).")
 
     @staticmethod
-    def configured_file(project_lines: list[str], configuration: str) -> Optional[str]:
+    def configured_file(project_lines: list[str], configuration: str) -> str | None:
         """The file project.yml's top-level `configFiles:` gives `configuration`."""
         inside = False
         for line in project_lines:
@@ -203,7 +203,7 @@ class VersionMetadata:
                 return fields[1] if len(fields) > 1 else ""
         return ""
 
-    def open_release_line(self, requested_text: Optional[str]) -> int:
+    def open_release_line(self, requested_text: str | None) -> int:
         """Make `requested_text` the anchor of a new release line; every later commit on main counts past it."""
         self.check(static=True, quiet=True)
         current = Version.parse(self.anchor_text())

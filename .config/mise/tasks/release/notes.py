@@ -18,7 +18,6 @@ import argparse
 import json
 import pathlib
 import subprocess
-from typing import Optional
 import urllib.parse
 
 import sys
@@ -66,7 +65,7 @@ SECTION_HEADINGS = {
 MAX_HIGHLIGHTS = 12
 
 
-def legacy_entries_at(repository_root: pathlib.Path, treeish: str) -> Optional[dict[str, tuple[str, str]]]:
+def legacy_entries_at(repository_root: pathlib.Path, treeish: str) -> dict[str, tuple[str, str]] | None:
     """Category and message of each entry in a commit that still has the single catalog file."""
     contents = file_at(repository_root, f"{treeish}:{LEGACY_CATALOG_PATH}")
     if contents is None:

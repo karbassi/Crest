@@ -21,7 +21,6 @@ import pathlib
 import shutil
 import subprocess
 import sys
-from typing import List, Optional
 
 
 SCRIPT_REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
@@ -45,13 +44,13 @@ class SwiftSelection:
     def __init__(self, root: pathlib.Path) -> None:
         self.root = root
 
-    def git_paths(self, *arguments: str) -> List[str]:
+    def git_paths(self, *arguments: str) -> list[str]:
         output = subprocess.run(
             ["git", *arguments], cwd=self.root, check=True, stdout=subprocess.PIPE
         ).stdout.decode()
         return [path for path in output.split("\0") if path]
 
-    def changed(self, base: Optional[str]) -> List[str]:
+    def changed(self, base: str | None) -> list[str]:
         paths = []
         if base is not None:
             verified = subprocess.run(
@@ -67,10 +66,10 @@ class SwiftSelection:
         paths += self.git_paths("ls-files", "--others", "--exclude-standard", "-z", "--", "*.swift")
         return paths
 
-    def tracked(self) -> List[str]:
+    def tracked(self) -> list[str]:
         return self.git_paths("ls-files", "-z", "--", "*.swift")
 
-    def lintable(self, candidates: List[str]) -> List[str]:
+    def lintable(self, candidates: list[str]) -> list[str]:
         """Existing Swift files outside generated sources, each once, in the order given."""
         seen = set()
         paths = []
@@ -108,10 +107,10 @@ def usage() -> CheckFailed:
     return CheckFailed(USAGE, 64)
 
 
-def parse_arguments(arguments: List[str]):
-    base: Optional[str] = None
+def parse_arguments(arguments: list[str]):
+    base: str | None = None
     every = False
-    explicit: List[str] = []
+    explicit: list[str] = []
     while arguments:
         argument = arguments.pop(0)
         if argument == "--base":
@@ -133,7 +132,7 @@ def parse_arguments(arguments: List[str]):
     return base, every, explicit
 
 
-def run(arguments: List[str]) -> int:
+def run(arguments: list[str]) -> int:
     base, every, explicit = parse_arguments(arguments)
     root = pathlib.Path(os.environ.get("CREST_FORMAT_REPOSITORY_ROOT") or SCRIPT_REPOSITORY_ROOT)
     if not (root / ".git").exists():

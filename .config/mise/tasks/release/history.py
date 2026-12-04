@@ -59,7 +59,6 @@ import pathlib
 import re
 import subprocess
 import sys
-from typing import Optional
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
@@ -87,19 +86,19 @@ class Channel:
     slug: str
     # A pattern for the channel's release tags, with `version` and an optional
     # `date` group. Without tags or a feed, list each version that reaches the platform.
-    tag: Optional[re.Pattern[str]]
+    tag: re.Pattern[str] | None
     # Whether a release carries its version's curated write-up.
     curated: bool
-    feed: Optional[str] = None
+    feed: str | None = None
 
 
 @dataclass
 class Release:
     channel: Channel
     version: Version
-    date: Optional[str]
+    date: str | None
     covered: list[VersionNotes]
-    write_up: Optional[ReleaseWriteUp]
+    write_up: ReleaseWriteUp | None
 
     def document(self) -> dict:
         write_up = None
@@ -228,7 +227,7 @@ def channel_releases(
     dates: dict[Version, str],
 ) -> list[Release]:
     """A channel's releases, newest first."""
-    published: dict[Version, Optional[str]] = {}
+    published: dict[Version, str | None] = {}
     if channel.feed is not None:
         published.update(published_windows_versions(repository_root, channel.slug, channel.feed))
     elif channel.tag is not None:
@@ -249,7 +248,7 @@ def channel_releases(
         return []
     oldest = catalog.versions[0].version if catalog.versions and channel.feed is None else None
     releases: list[Release] = []
-    previous: Optional[Version] = None
+    previous: Version | None = None
     for version in sorted(version for version in published if oldest is None or version >= oldest):
         covered = [
             notes

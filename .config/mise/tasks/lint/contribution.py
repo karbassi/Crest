@@ -7,14 +7,14 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 from pathlib import Path
 import re
 import sys
 
 
-POLICY_START = datetime(2026, 10, 9, tzinfo=timezone.utc)
+POLICY_START = datetime(2026, 10, 9, tzinfo=UTC)
 AI_USED_MARKER = "AI tools helped produce this change"
 SKILL_MARKER = "crest-contribution"
 SIGN_OFF_LINE = re.compile(r"^Signed-off-by:\s+\S.*<[^<>\s]+@[^<>\s]+>\s*$")

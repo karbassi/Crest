@@ -11,9 +11,7 @@ profile names, in order. `--record-layers` writes each of those layers'
 reviewed hashes from a freshly prepared tree, as a Chromium update needs.
 """
 import argparse
-import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,13 +20,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
-from chromium_host import host_patch, layer_patch, layer_roots, patch_sections  # noqa: E402
-
-# The engine contract's headers in CrestContracts/include that the binding
-# compiles against. chromium_engine.py keys the published engine on them.
-ENGINE_CONTRACT = ("crest_core.h", "crest_app.h", "crest_engine.h", "crest_engine_contract.h")
-# The content filter's C interface, which the binding's request filter calls.
-CONTENT_FILTER_HEADER = "CrestCore/native/ContentFilter/include/crest_content_filter.h"
+from chromium_host import host_patch, layer_patch, layer_roots, patch_sections, sha256  # noqa: E402
 
 
 def host_inputs(repo: Path, host: str = chromium_host.MAC) -> dict:
@@ -74,15 +66,15 @@ def record_layers(parser, repo: Path, source: Path, host_name: str):
             (scratch / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source / name, scratch / name)
         for name, hashes in shared.items():
-            if hashlib.sha256((scratch / name).read_bytes()).hexdigest() != hashes["before"]:
+            if sha256(scratch / name) != hashes["before"]:
                 parser.error(f"Record layers in a tree no host is installed in; {name} is not the pinned source's")
         for index, (root, sections) in enumerate(layers):
             changed = list(dict.fromkeys(name for name, _ in sections))
-            recorded = {name: {"before": hashlib.sha256((scratch / name).read_bytes()).hexdigest()} for name in changed}
+            recorded = {name: {"before": sha256(scratch / name)} for name in changed}
             subprocess.run([chromium_host.patch_tool(), "--batch", "--fuzz=0", "--forward", "-p1", "-s"],
                            input="".join(section for _, section in sections).encode("utf-8"), cwd=scratch, check=True)
             for name in changed:
-                recorded[name]["after"] = hashlib.sha256((scratch / name).read_bytes()).hexdigest()
+                recorded[name]["after"] = sha256(scratch / name)
             if index == 0:
                 if recorded != shared:
                     parser.error("The shared patches no longer produce host-inputs.json; refresh them first")
@@ -105,7 +97,6 @@ def main():
     args = parser.parse_args()
     source = args.source.resolve()
     repo = chromium_host.REPO
-    host = repo / "CrestEngines/Chromium"
     host_name = args.host or chromium_host.detected()
     if source == repo or repo in source.parents:
         parser.error("Use the external, pinned Chromium checkout")
@@ -121,7 +112,7 @@ def main():
         path = source / name
         if not path.is_file():
             parser.error(f"Missing pinned Chromium input: {name}")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = sha256(path)
         state = next((key for key, value in hashes.items() if value == digest), None)
         if state is None:
             parser.error(f"Changed Chromium input; review against the pinned host patches: {name}")
@@ -140,7 +131,7 @@ def main():
             subprocess.run([chromium_host.patch_tool(), "--batch", "--fuzz=0", "--forward", "-p1", "-s"],
                            input="".join(section for _, section in pending).encode("utf-8"), cwd=scratch, check=True)
         for name in {name for name, _ in pending}:
-            if hashlib.sha256((scratch / name).read_bytes()).hexdigest() != inputs[name]["after"]:
+            if sha256(scratch / name) != inputs[name]["after"]:
                 parser.error(f"Host patches do not produce their reviewed output: {name}")
         state = "after" if not pending else "pending"
         if not args.apply:
@@ -148,15 +139,8 @@ def main():
             return
         # Never alter inputs under an active compiler. The build wrapper uses a
         # dedicated process group, but other Ninja invocations must also be quiet.
-        if os.name == "nt":
-            # Windows lists no arguments without elevation, so any Ninja counts.
-            processes = subprocess.check_output(["tasklist", "/FI", "IMAGENAME eq ninja.exe", "/FO", "CSV", "/NH"], text=True)
-            if "ninja.exe" in processes.lower():
-                parser.error("Stop the Chromium Ninja build before installing the overlay")
-        else:
-            processes = subprocess.check_output(["ps", "-axo", "comm=,args="], text=True)
-            if any("ninja" in line.split()[0] and "CrestBaseline" in line for line in processes.splitlines() if line.split()):
-                parser.error("Stop the task's Chromium Ninja build before installing the overlay")
+        if chromium_host.building():
+            parser.error("Stop the Chromium Ninja build before installing the overlay")
         for name in {name for name, _ in pending}:
             shutil.copyfile(scratch / name, source / name)
     # An installed file takes the time it was installed, never its source's:
@@ -170,12 +154,7 @@ def main():
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 if not destination.is_file() or destination.read_bytes() != path.read_bytes():
                     shutil.copy(path, destination)
-    # The host header, the engine contract the binding implements (the C ABI
-    # it registers through and the generated C++ codec), and the content
-    # filter's C interface it checks requests through.
-    headers = [host / "Apple/CrestChromiumHost.h", repo / CONTENT_FILTER_HEADER]
-    headers += [repo / "CrestContracts/include" / name for name in ENGINE_CONTRACT]
-    for header in headers:
+    for header in (repo / name for name in chromium_host.headers(host_name)):
         destination = source / "chrome/browser/ui/crest" / header.name
         if not destination.is_file() or destination.read_bytes() != header.read_bytes():
             shutil.copy(header, destination)

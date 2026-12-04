@@ -24,7 +24,6 @@ import plistlib
 import re
 import subprocess
 import sys
-from typing import Optional
 
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
@@ -94,7 +93,7 @@ def check_archive(archive: pathlib.Path, build: str, repository_root: pathlib.Pa
         raise GuardError(f"The build number must be a positive integer; received '{build}'.")
     if not archive.is_dir():
         raise GuardError(f"The archive does not exist at '{archive}'.")
-    application_path: Optional[str] = (
+    application_path: str | None = (
         read_plist(archive / "Info.plist", "archive Info.plist").get("ApplicationProperties", {}).get("ApplicationPath")
     )
     if not isinstance(application_path, str) or re.fullmatch(r"Applications/[^/]+\.app", application_path) is None:

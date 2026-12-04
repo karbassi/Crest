@@ -23,6 +23,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_host  # noqa: E402
+from chromium_host import fetch, sha256  # noqa: E402
 
 REPO = chromium_host.REPO
 ENGINE = REPO / "CrestEngines/Chromium"
@@ -30,28 +31,6 @@ ENGINE = REPO / "CrestEngines/Chromium"
 
 def run(args, cwd, environment=None):
     subprocess.run([str(arg) for arg in args], cwd=cwd, check=True, env=environment)
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def fetch(url, destination, sha256):
-    """Download `url` once into the shared cache and verify it against its pin."""
-    if destination.is_file() and digest(destination) == sha256:
-        return destination
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(destination.name + ".partial")
-    try:
-        with urllib.request.urlopen(url, timeout=300) as response, partial.open("wb") as output:
-            shutil.copyfileobj(response, output)
-        if digest(partial) != sha256:
-            raise SystemExit(f"Downloaded file does not match its pinned digest: {url}")
-        partial.replace(destination)
-    finally:
-        partial.unlink(missing_ok=True)
-    return destination
 
 
 def copy_links(links, root):
@@ -233,7 +212,7 @@ def main():
         parser.error("The Chromium source must be outside Crest")
     lock = json.loads((ENGINE / "source.lock.json").read_text(encoding="utf-8"))
     for relative, expected in lock["crestPatches"].items():
-        if digest(ENGINE / relative) != expected:
+        if sha256(ENGINE / relative) != expected:
             parser.error(f"Crest patch changed: {relative}")
     if args.verify_only:
         version = source / "chrome/VERSION"
@@ -350,4 +329,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ValueError as error:  # A download that does not match its pin.
+        raise SystemExit(str(error)) from None

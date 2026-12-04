@@ -7,16 +7,14 @@ cargo builds in, and the archive's layout. Everything here changes what the
 published libraries hold, so any edit to this file needs a new archive. The
 key, the lock and the command line live in `content_filter.py`, which the key
 does not hash.
-
-It runs under the Python 3.9 that Xcode's build phases find.
 """
 import hashlib
 import os
 from pathlib import Path
 import platform
-import re
 import shutil
 import subprocess
+import tomllib
 import zipfile
 
 from input_key import repository_root
@@ -70,17 +68,14 @@ def member(runtime: str) -> str:
 
 
 def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
     with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def toolchain(repo: Path = REPOSITORY) -> str:
-    """The channel rust-toolchain.toml pins. Xcode's Python predates tomllib."""
-    text = (repo / CRATE / "rust-toolchain.toml").read_text()
-    return re.search(r'^channel\s*=\s*"([^"]+)"', text, re.MULTILINE).group(1)
+    """The channel rust-toolchain.toml pins."""
+    with (repo / CRATE / "rust-toolchain.toml").open("rb") as stream:
+        return tomllib.load(stream)["toolchain"]["channel"]
 
 
 def target_directory(repo: Path = REPOSITORY) -> Path:

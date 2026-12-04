@@ -40,7 +40,7 @@ from dataclasses import dataclass
 import json
 import pathlib
 import re
-from typing import Iterable, Mapping, Optional
+from collections.abc import Iterable, Mapping
 
 from crest_version import (
     MainCommit,
@@ -100,7 +100,7 @@ class WriteUpItem:
 class ReleaseWriteUp:
     """The curated notes of a version published as Stable."""
 
-    summary: Optional[str]
+    summary: str | None
     sections: tuple[tuple[str, tuple[WriteUpItem, ...]], ...]
 
     def sections_for(self, platform: str) -> list[tuple[str, list[str]]]:
@@ -120,9 +120,9 @@ class NotesFile:
     # Relative to the catalog directory.
     path: str
     # The version a version file is named for; None for a file whose version comes from git.
-    named_version: Optional[Version]
+    named_version: Version | None
     entries: tuple[ReleaseNoteEntry, ...]
-    write_up: Optional[ReleaseWriteUp]
+    write_up: ReleaseWriteUp | None
 
     @property
     def is_fragment(self) -> bool:
@@ -134,10 +134,10 @@ class NotesFile:
 class VersionNotes:
     version: Version
     entries: tuple[ReleaseNoteEntry, ...]
-    write_up: Optional[ReleaseWriteUp]
+    write_up: ReleaseWriteUp | None
     # The day the commit that gave this version its fragments reached main;
     # None for a version file's version.
-    landed: Optional[str]
+    landed: str | None
 
     def public_entries(self, platform: str) -> list[ReleaseNoteEntry]:
         return [entry for entry in self.entries if entry.is_public and entry.reaches(platform)]
@@ -156,7 +156,7 @@ class ReleaseNoteCatalog:
             for entry in notes.entries
         }
 
-    def notes(self, version: Version) -> Optional[VersionNotes]:
+    def notes(self, version: Version) -> VersionNotes | None:
         return next((notes for notes in self.versions if notes.version == version), None)
 
 
@@ -254,7 +254,7 @@ def parse_write_up(raw: object, source: str) -> ReleaseWriteUp:
     return ReleaseWriteUp(summary, tuple(sections))
 
 
-def named_version(relative_path: str) -> Optional[Version]:
+def named_version(relative_path: str) -> Version | None:
     """The version a version file is named for, or None for a fragment, checking where each lives."""
     source = f"{CATALOG_DIRECTORY}/{relative_path}"
     parts = relative_path.split("/")
@@ -330,7 +330,7 @@ class FragmentVersions:
 
 def assemble(
     documents: Iterable[tuple[str, str]],
-    fragment_versions: Optional[FragmentVersions] = None,
+    fragment_versions: FragmentVersions | None = None,
 ) -> ReleaseNoteCatalog:
     """A catalog from (path relative to the catalog directory, contents) pairs.
 
@@ -415,7 +415,7 @@ def fragment_versions(repository_root: pathlib.Path, ref: str) -> FragmentVersio
         raise CatalogValidationError(f"cannot read the fragments' history: {log.stderr.strip()}")
     added_by: dict[str, MainCommit] = {}
     prefix = f"{CATALOG_DIRECTORY}/"
-    commit: Optional[MainCommit] = None
+    commit: MainCommit | None = None
     for line in log.stdout.splitlines():
         if line.startswith("\0"):
             commit = placement.history.by_sha.get(line[1:])
@@ -425,7 +425,7 @@ def fragment_versions(repository_root: pathlib.Path, ref: str) -> FragmentVersio
     return FragmentVersions(added_by, placement.next)
 
 
-def read_catalog_at(repository_root: pathlib.Path, treeish: str) -> Optional[ReleaseNoteCatalog]:
+def read_catalog_at(repository_root: pathlib.Path, treeish: str) -> ReleaseNoteCatalog | None:
     """The catalog in a commit; None when it has none."""
     documents = documents_at(repository_root, treeish)
     if not documents:
@@ -441,7 +441,7 @@ def read_working_catalog(repository_root: pathlib.Path) -> ReleaseNoteCatalog:
     return assemble(documents, versions)
 
 
-def file_at(repository_root: pathlib.Path, object_name: str) -> Optional[str]:
+def file_at(repository_root: pathlib.Path, object_name: str) -> str | None:
     result = git(repository_root, "show", object_name)
     return result.stdout if result.returncode == 0 else None
 

@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_engine import ENGINE_HELPER_KINDS, ENGINE_HELPER_NAME, unknown_engine_helpers  # noqa: E402
@@ -368,7 +368,7 @@ def main():
             granted_environment = "Development" in environments and push == "development"
             cloud_environment = "Development"
         if (not team or application_id != expected_id or not expiration
-                or expiration.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc)
+                or expiration.replace(tzinfo=UTC) <= datetime.now(UTC)
                 or container not in granted.get("com.apple.developer.icloud-container-identifiers", [])
                 or not granted_environment):
             parser.error(f"The profile must grant {identity} CloudKit and push access")
