@@ -21,7 +21,7 @@ status; release milestones hold the actionable issue descriptions.
 Release milestones are shown from earliest to latest. The project board holds
 the live status for each issue.
 
-### [0.12](https://github.com/crest-browser/Crest/milestone/8)
+### [0.13](https://github.com/crest-browser/Crest/milestone/9)
 
 #### Planned and in progress
 
@@ -45,13 +45,6 @@ the live status for each issue.
 - [ ] [feature: Share one extension install across chosen Spaces](https://github.com/crest-browser/Crest/issues/527)
 - [ ] [Keep a Quick Window from another app clear of a new tab's keyboard on iPhone](https://github.com/crest-browser/Crest/issues/563)
 - [ ] [Say so when a link from another app needs a locked Space](https://github.com/crest-browser/Crest/issues/564)
-
-#### Completed
-
-- [x] [bug: Zoom level is bound to the tab instead of the web site host](https://github.com/crest-browser/Crest/issues/517)
-- [x] [[Bug] Vertical tab list scrolling becomes laggy with many tabs open](https://github.com/crest-browser/Crest/issues/719)
-- [x] [feature: Any plans on implementing Tidy Tabs? Or at least Save All Tabs](https://github.com/crest-browser/Crest/issues/1060)
-- [x] [Overhaul passwords and autofill: one-time codes, a new suggestion popup, and saved addresses and payment cards](https://github.com/crest-browser/Crest/issues/1344)
 
 <!-- crest-roadmap-sync:end -->
 
