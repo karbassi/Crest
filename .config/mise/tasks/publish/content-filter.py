@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="CI: publish the content filter archives under their key"
+#MISE hide=true
+#MISE raw_args=true
 """Publish every family's content filter archive as the key's one release.
 
 The `Content filter` workflow runs this in the merge queue and on main, after
@@ -16,7 +19,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import content_filter  # noqa: E402
 
 REPOSITORY = "crest-browser/Crest"

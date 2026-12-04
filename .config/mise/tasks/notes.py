@@ -40,7 +40,7 @@ NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".
 # the modules they share, shape what ships. The mise tasks that only run them
 # are tooling.
 NOTED_FOLDERS = (
-    ".config/mise/publish/",
+    ".config/mise/tasks/publish/",
     ".config/mise/tasks/build/apple-core.py", ".config/mise/tasks/package/apple-core.py",
     ".config/mise/tasks/package/mac-core.py", ".config/mise/tasks/catalog/ublock-resources.py",
     ".config/mise/tasks/package/chromium-host.py", ".config/mise/tasks/engine/fork.py",

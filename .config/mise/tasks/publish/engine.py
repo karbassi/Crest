@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="Maintainers: publish the built Chromium engine under its key"
+#MISE hide=true
+#MISE raw_args=true
 """Publish the locally built Chromium engine for release workflows to download.
 
 Run after `engine:build` finishes for the current sources. The
@@ -35,7 +38,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
 import chromium_fork  # noqa: E402
 from chromium_fork import REPOSITORY  # noqa: E402
@@ -91,7 +94,7 @@ def main():
 
 
 def publish(args):
-    repo = Path(__file__).resolve().parents[3]
+    repo = Path(__file__).resolve().parents[4]
     source = args.source.resolve()
     host = args.host
     mac = host == chromium_engine.MAC
@@ -300,7 +303,7 @@ def verified_candidate(repository, candidate, key):
 def promote(repository, dry_run=False):
     """Publishes the checkout's Mac engine from its draft candidate, once the
     candidate's update is merged into main."""
-    repo = Path(__file__).resolve().parents[3]
+    repo = Path(__file__).resolve().parents[4]
     key = chromium_engine.engine_key(repo, chromium_engine.MAC)
     tag, candidate = chromium_engine.release_tag(key), candidate_tag(key)
     published = release_details(repository, tag)

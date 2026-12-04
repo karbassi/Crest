@@ -203,7 +203,7 @@ a scheduled draft:
 The engine smoke of `engine/fork.py build` and `update` runs them as each
 architecture, the others under Rosetta. `package/chromium-host.py
 --distribution` runs them natively on the signed package, and
-`publish/engine.py` checks the entry point again. The upgrade check
+`publish:engine` checks the entry point again. The upgrade check
 downloads the stable engine, so both need `gh`.
 
 Spaces, open tabs and Chrome Web Store installs need Crest's interface, so
@@ -407,7 +407,7 @@ the plan's summary; it takes its version from git when it merges. Its engine
 is built in the workspace and not published. It waits in a draft release,
 `chromium-engine-candidate-<key>`, which no release workflow or install script
 reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it and merges; the merge publishes
-the candidate as `chromium-engine-<key>` (`publish/engine.py --promote`, run on the push to main and
+the candidate as `chromium-engine-<key>` (`publish:engine --promote`, run on the push to main and
 before a release looks for its engine), so the release finds it instead of building one on the Mac. App release jobs
 consume only the artifact whose engine key matches their own source. No signing
 job reads a mutable local build directory.

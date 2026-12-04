@@ -23,7 +23,7 @@ on:
       - .config/mise/lib/input_key.py
       - .config/mise/lib/chromium_*.py
       - .config/mise/tasks/engine/**
-      - .config/mise/publish/engine*.py
+      - .config/mise/tasks/publish/engine*.py
       - .config/mise/tasks/package/windows.py
   workflow_dispatch:
     inputs:
@@ -132,7 +132,7 @@ jobs:
         run: |
           $options = @()
           if ($env:PUBLISH -ne 'true') { $options += '--dry-run' }
-          py -3 .config/mise/publish/engine.py --source $env:ENGINE_SOURCE --host win-x64 --ninja "$env:ENGINE_SOURCE/third_party/ninja/ninja.exe" --repository $env:GITHUB_REPOSITORY @options
+          py -3 .config/mise/tasks/publish/engine.py --source $env:ENGINE_SOURCE --host win-x64 --ninja "$env:ENGINE_SOURCE/third_party/ninja/ninja.exe" --repository $env:GITHUB_REPOSITORY @options
 
   ready:
     name: Require the published Windows engine

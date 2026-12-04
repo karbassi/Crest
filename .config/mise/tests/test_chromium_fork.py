@@ -20,7 +20,7 @@ from chromium_fork import (ADVANCING, ENGINE, Workspace, prune_downloads, prune_
 import chromium_engine
 from chromium_engine import asset_name, host_patch, release_ready
 
-spec = importlib.util.spec_from_file_location("publish_chromium_update", TASKS.parent / "publish/engine-update.py")
+spec = importlib.util.spec_from_file_location("publish_chromium_update", TASKS / "publish/engine-update.py")
 publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
 spec = importlib.util.spec_from_file_location("resolve_chromium_upstream", TASKS / "engine/resolve-upstream.py")

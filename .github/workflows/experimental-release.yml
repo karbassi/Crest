@@ -436,7 +436,7 @@ jobs:
 
           # --- Crest: Chromium's engine with Crest's interface and WebKit. The
           # engine is prebuilt and published once per engine revision; see
-          # .config/mise/publish/engine.py. ---
+          # .config/mise/tasks/publish/engine.py. ---
           engine_root="$release_root/engine"
           engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
           engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
@@ -448,7 +448,7 @@ jobs:
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
             print -u2 "On the build Mac: apply the host, run engine:build, then"
-            print -u2 ".config/mise/publish/engine.py --source <chromium src> --ninja <ninja>."
+            print -u2 ".config/mise/tasks/publish/engine.py --source <chromium src> --ninja <ninja>."
             exit 1
           fi
           (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")

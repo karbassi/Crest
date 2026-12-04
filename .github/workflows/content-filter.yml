@@ -130,7 +130,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .config/mise/publish/content-filter.py --archives "$RUNNER_TEMP/content-filter"
+        run: python3 .config/mise/tasks/publish/content-filter.py --archives "$RUNNER_TEMP/content-filter"
 
   # The required check. A pull request passes once every family builds; the
   # merge queue and main pass only once the key is published.

@@ -679,7 +679,7 @@ merges the current builds again and refuses an executable that lacks an
 architecture:
 
 ```
-python .config/mise/publish/engine.py \
+mise run publish:engine \
   --source "$(mise run --quiet engine:source)" --ninja <chromium-tools>/bin/ninja
 ```
 
@@ -689,9 +689,9 @@ the build has nothing left to do. It uploads the zipped `Chromium.app`, checksum
 and provenance into a draft, then publishes `chromium-engine-<key>` only when all
 uploads succeed. Published artifacts are never overwritten.
 
-A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish/engine.py --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
+A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish:engine --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
 
-`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners, without the registered Mac: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `.config/mise/tasks/engine/hosted.py` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish/engine.py`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. Run it by hand; it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
+`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners, without the registered Mac: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `.config/mise/tasks/engine/hosted.py` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish:engine`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. Run it by hand; it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
 
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
 and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change
@@ -704,7 +704,7 @@ mise run engine:prepare
 mise run engine:apply --apply
 mise run engine:configure --configuration performance
 mise run engine:build
-python .config/mise/publish/engine.py --host win-x64 --source <source> --ninja <source>/third_party/ninja/ninja.exe
+mise run publish:engine --host win-x64 --source <source> --ninja <source>/third_party/ninja/ninja.exe
 ```
 
 where `<source>` is what `mise run engine:source` prints there. The

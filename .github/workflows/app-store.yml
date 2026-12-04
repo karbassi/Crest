@@ -275,7 +275,7 @@ jobs:
           UPLOAD: ${{ inputs.upload }}
         run: |
           set -euo pipefail
-          if [[ "$UPLOAD" == "true" ]]; then destination=upload; else destination=export; fi
+          if [[ "$UPLOAD" == "true" ]]; then destination="upload"; else destination="export"; fi
           team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' project.yml)"
           test -n "$team_id"
           # Xcode keeps the version and build the archive carries.

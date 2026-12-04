@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+#MISE description="CI: open an upstream Chromium release as a draft pull request"
+#MISE hide=true
+#MISE raw_args=true
 """Open an upstream Chromium release as a draft for review.
 
 - A built update (the default) commits the new pins and host hashes with a
@@ -27,7 +30,7 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from chromium_fork import ENGINE, REPO, read_json, run  # noqa: E402
 import chromium_engine  # noqa: E402
 import release_note_catalog  # noqa: E402
@@ -260,10 +263,10 @@ def review_body(version, plan, receipt, tag, candidate=None):
         waiting = (f"Engine `{tag}` is built and **not published**. It waits in the draft release `{candidate}`, "
                    "which release packaging never reads.")
         steps = ("2. Merge. The merge publishes the candidate as the engine "
-                 "(`publish/engine.py --promote`), then the release publishes it to Development.\n")
+                 "(`publish:engine --promote`), then the release publishes it to Development.\n")
     else:
         waiting = f"Engine `{tag}` is built on the build Mac and **not published**."
-        steps = ("2. A maintainer publishes the engine with `publish/engine.py`.\n"
+        steps = ("2. A maintainer publishes the engine with `publish:engine`.\n"
                  "3. Merging then publishes it to Development.\n")
     return (f"Updates Chromium from {plan['current']} to {version}"
             f"{', a new milestone' if plan['milestone'] else ''}.\n\n{security_summary(plan.get('releaseNotes', {}))}\n\n"

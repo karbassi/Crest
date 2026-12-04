@@ -113,7 +113,7 @@ jobs:
           args=(--base-sha "$BASE_SHA" --repository "$GITHUB_REPOSITORY" --rebase "$REPORT")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
           if [[ "$EXPLOITED" == true ]]; then args+=(--exploited); fi
-          python .config/mise/publish/engine-update.py "${args[@]}"
+          python .config/mise/tasks/publish/engine-update.py "${args[@]}"
       - name: Prepare and compile the engine
         id: build
         if: needs.resolve.outputs.operation == 'build' || steps.plan.outputs.blocked == 'false'
@@ -138,7 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ENGINE_SOURCE: ${{ steps.build.outputs.source }}
         run: |
-          python .config/mise/publish/engine.py \
+          python .config/mise/tasks/publish/engine.py \
             --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
             --repository "$GITHUB_REPOSITORY"
       - name: Hold the engine as a draft candidate
@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ENGINE_SOURCE: ${{ steps.build.outputs.source }}
         run: |
-          python .config/mise/publish/engine.py --candidate \
+          python .config/mise/tasks/publish/engine.py --candidate \
             --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
             --repository "$GITHUB_REPOSITORY"
       - name: Open the update as a draft for review
@@ -168,7 +168,7 @@ jobs:
                 --receipt "$CREST_CHROMIUM_WORKSPACE/last-build.json" --candidate "$CANDIDATE")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
           if [[ "$EXPLOITED" == true ]]; then args+=(--exploited); fi
-          python .config/mise/publish/engine-update.py "${args[@]}"
+          python .config/mise/tasks/publish/engine-update.py "${args[@]}"
       - name: Alert that the release fixes a vulnerability exploited in the wild
         # A failed run emails the maintainer on top of the draft's label and mention.
         if: needs.resolve.outputs.exploited == 'true' && (steps.update.outcome == 'success' || steps.rebase.outcome == 'success')
@@ -224,4 +224,4 @@ jobs:
           git config --local credential.https://github.com.helper '!gh auth git-credential'
           args=(--base-sha "$BASE_SHA" --repository "$GITHUB_REPOSITORY" --preflight "$REPORT")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
-          python .config/mise/publish/engine-update.py "${args[@]}"
+          python .config/mise/tasks/publish/engine-update.py "${args[@]}"

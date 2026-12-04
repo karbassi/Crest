@@ -186,5 +186,5 @@ jobs:
         run: |
           mode=--dry-run
           if [[ "$UPLOAD" == "draft candidate" ]]; then mode=--candidate; fi
-          python .config/mise/publish/engine.py --source "$(python .config/mise/tasks/engine/hosted.py source)" \
+          python .config/mise/tasks/publish/engine.py --source "$(python .config/mise/tasks/engine/hosted.py source)" \
             --ninja "$(command -v ninja)" --repository "$GITHUB_REPOSITORY" "$mode"
