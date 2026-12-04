@@ -31,7 +31,7 @@ r/CrestBrowser and Discord.
 3. From the repository root, run `mise trust`, then `mise install`. If your shell sets `CARGO_HOME` or `RUSTUP_HOME`, also set mise's `rust.cargo_home` and `rust.rustup_home` settings to the same folders in your global mise config: Xcode's build phases don't see your shell's variables, and the core build needs mise's Rust when it compiles the content filter from source.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
-`mise tasks` lists the other tasks, and `mise tasks --hidden` adds the ones CI, Xcode and MSBuild run. Each is its own executable file under `.config/mise/tasks/`, and its folder is its namespace: `lint/dotnet.sh` is `mise run lint:dotnet`, and a folder's `_default.py` is the folder's own task, so `notes/_default.py` is `mise run notes`.
+`mise tasks` lists the other tasks, and `mise tasks --hidden` adds the ones CI, Xcode and MSBuild run. Each is its own executable file under `.config/mise/tasks/`, and its folder is its namespace: `lint/dotnet.sh` is `mise run lint:dotnet`, and a folder's `_default` file is the folder's own task, so `notes/_default.py` is `mise run notes`.
 
 - A task is a bash file, `.sh`, starting with `#!/usr/bin/env bash`, unless its logic suits Python better. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`, and start a task that needs macOS with a check that says so.
 - A task whose logic suits Python, such as `bootstrap.py`, is a `.py` file starting with `#!/usr/bin/env python`, or `python3` for a macOS-only one.

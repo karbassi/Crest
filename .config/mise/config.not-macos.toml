@@ -5,7 +5,7 @@
 # tests run it with a stand-in xcodebuild.
 [task_config]
 excludes = [
-  ".config/mise/tasks/validate.sh",
+  ".config/mise/tasks/validate/_default.sh",
   ".config/mise/tasks/audit/periphery.sh",
   ".config/mise/tasks/build/experiment.sh",
   ".config/mise/tasks/build/ios-experiment.sh",

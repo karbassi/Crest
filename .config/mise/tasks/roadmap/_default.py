@@ -15,8 +15,7 @@ import subprocess
 import sys
 from typing import Any
 
-# This file is .config/mise/tasks/roadmap.py.
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 REPOSITORY = "crest-browser/Crest"
 
 DEFAULT_ROADMAP = REPOSITORY_ROOT / "Documentation" / "ROADMAP.md"
