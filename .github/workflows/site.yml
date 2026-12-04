@@ -11,7 +11,7 @@ on:
       - "HelpCenter/**"
       - "Documentation/ReleaseNotes/**"
       - ".config/mise/lib/crest_version.py"
-      - ".config/mise/tasks/version.py"
+      - ".config/mise/tasks/version/_default.py"
       - ".config/mise/tasks/release/history.py"
       - ".config/mise/lib/release_note_catalog.py"
       - ".config/mise/lib/windows_update_feed.py"

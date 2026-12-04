@@ -86,7 +86,7 @@ jobs:
             printf 'App Store archives run from main or a tag; %s is neither.\n' "$GITHUB_REF" >&2
             exit 1
           fi
-          marketing_version="$(python3 .config/mise/tasks/version.py --on-main)"
+          marketing_version="$(python3 .config/mise/tasks/version/_default.py --on-main)"
 
           # App Store Connect accepts only a build number above every build
           # already uploaded for the version. The offset keeps this workflow's

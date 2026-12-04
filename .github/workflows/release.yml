@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          write_up="$(python3 .config/mise/tasks/notes.py --added-write-up HEAD)"
+          write_up="$(python3 .config/mise/tasks/notes/_default.py --added-write-up HEAD)"
           if [[ -n "$write_up" ]]; then
             printf 'stable=true\n' >> "$GITHUB_OUTPUT"
             printf '%s adds %s, so it publishes Stable.\n' "${GITHUB_SHA:0:7}" "$write_up" >> "$GITHUB_STEP_SUMMARY"

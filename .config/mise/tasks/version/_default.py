@@ -20,12 +20,11 @@ import sys
 import tempfile
 from typing import NoReturn
 
-# This file is .config/mise/tasks/version.py.
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 import crest_version  # noqa: E402
 from crest_version import VERSION, VERSION_FILE_PATH, Version, VersionError, place  # noqa: E402
 
-SCRIPT_ROOT = pathlib.Path(__file__).resolve().parents[3]
+SCRIPT_ROOT = pathlib.Path(__file__).resolve().parents[4]
 # Command-line misuse exits with EX_USAGE.
 USAGE_STATUS = 64
 
@@ -57,7 +56,7 @@ class VersionMetadata:
     MARKETING_VALUE = re.compile(r"(\s*MARKETING_VERSION\s*=\s*)(\S+)\s*")
     BUILD_SETTING = re.compile(r"\s*CURRENT_PROJECT_VERSION\s*=")
     BUILD_FALLBACK = re.compile(r'\s+CURRENT_PROJECT_VERSION:\s+"1"\s*')
-    RELEASE_NOTES_CHECK = SCRIPT_ROOT / ".config/mise/tasks/notes.py"
+    RELEASE_NOTES_CHECK = SCRIPT_ROOT / ".config/mise/tasks/notes/_default.py"
 
     def __init__(self, repository_root: pathlib.Path) -> None:
         self.repository_root = repository_root
@@ -80,7 +79,7 @@ class VersionMetadata:
         if not self.project_file.is_file():
             raise VersionError("project.yml is missing.")
         if not self.RELEASE_NOTES_CHECK.is_file():
-            raise VersionError(".config/mise/tasks/notes.py is missing.")
+            raise VersionError(".config/mise/tasks/notes/_default.py is missing.")
 
         lines = self.version_file.read_text(encoding="utf-8").splitlines()
         if sum(1 for line in lines if not self.COMMENT_OR_BLANK.fullmatch(line)) != 1:

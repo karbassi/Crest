@@ -16,7 +16,7 @@ import argparse
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import VERSION_FILE_PATH, Version, VersionError  # noqa: E402
 from release_note_catalog import (  # noqa: E402
     CATALOG_DIRECTORY,
@@ -50,7 +50,7 @@ NOTED_FOLDERS = (
     ".config/mise/lib/chromium_workspace.py", ".config/mise/lib/mac_core.py",
     ".config/mise/lib/input_key.py", ".config/mise/lib/content_filter_recipe.py",
     ".config/mise/tasks/engine/prepare.py", ".config/mise/tasks/engine/apply.py",
-    ".config/mise/tasks/engine/configure.py", ".config/mise/tasks/engine/build.py", ".config/mise/tasks/filter.py", ".config/mise/tasks/engine/status.py",
+    ".config/mise/tasks/engine/configure.py", ".config/mise/tasks/engine/build.py", ".config/mise/tasks/filter/_default.py", ".config/mise/tasks/engine/status.py",
 )
 NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 

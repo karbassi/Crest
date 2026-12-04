@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import affected_prebuilts  # noqa: E402
 import content_filter  # noqa: E402
 from content_filter import (  # noqa: E402

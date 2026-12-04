@@ -94,7 +94,7 @@ jobs:
             # when that commit adds a write-up, which is checked again here.
             channel=development
             if [[ "$REQUESTED_CHANNEL" == "stable" ]]; then
-              write_up="$(python3 .config/mise/tasks/notes.py --added-write-up "$source_sha")"
+              write_up="$(python3 .config/mise/tasks/notes/_default.py --added-write-up "$source_sha")"
               if [[ -z "$write_up" ]]; then
                 printf '%s adds no Stable write-up, so it cannot publish Stable.\n' "$short_sha" >&2
                 exit 1
@@ -137,9 +137,9 @@ jobs:
           # plus the commits on main since it (.config/mise/lib/crest_version.py). A
           # Stable tag must name a commit on main's own history.
           if [[ "$channel" == "stable" ]]; then
-            marketing_version="$(python3 .config/mise/tasks/version.py --on-main)"
+            marketing_version="$(python3 .config/mise/tasks/version/_default.py --on-main)"
           else
-            marketing_version="$(python3 .config/mise/tasks/version.py)"
+            marketing_version="$(python3 .config/mise/tasks/version/_default.py)"
           fi
 
           # Crest refuses an update that isn't newer than the one it runs, so
