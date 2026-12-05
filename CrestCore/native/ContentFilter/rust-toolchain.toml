@@ -1,5 +1,4 @@
 [toolchain]
-# The Apple targets are added by .config/mise/lib/content_filter_recipe.py when it
-# builds them, so a Linux test run fetches only its own standard library.
+# ADR 0005: no Apple targets here; content_filter_recipe.py adds them when it builds them
 channel = "1.99.1"
 profile = "minimal"

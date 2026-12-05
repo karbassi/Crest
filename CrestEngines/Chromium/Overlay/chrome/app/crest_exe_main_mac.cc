@@ -52,8 +52,7 @@ void abort_report_np(const char* fmt, ...);
 
 namespace {
 
-// .config/mise/lib/chromium_fork.py looks for this in every architecture
-// of the browser executable. Keep the two spellings identical.
+// ADR 0002: must match LAUNCH_SENTINEL in .config/mise/lib/chromium_fork.py
 __attribute__((used)) constexpr char kLaunchSentinel[] = "crest-browser-launch";
 
 [[clang::not_tail_called]] [[noreturn]] void FatalError(const char* format,

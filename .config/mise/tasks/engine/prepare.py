@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 #MISE description="Prepare the engine's Chromium source in the workspace, or verify a prepared one"
 #MISE raw_args=true
-# Every worktree shares the one Chromium workspace. Without `--source`,
-# chromium_workspace.py fills the source and host in from it.
 #MISE lock="crest-chromium-workspace"
 """Verify the pinned Chromium source archive and prepare a new source directory."""
 
@@ -331,5 +329,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except ValueError as error:  # A download that does not match its pin.
+    except ValueError as error:
         raise SystemExit(str(error)) from None

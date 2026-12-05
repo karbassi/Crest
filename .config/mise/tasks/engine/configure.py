@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 #MISE description="Configure the workspace's Chromium build: `--configuration development` (default) or `performance`"
 #MISE raw_args=true
-# Every worktree shares the one Chromium workspace. Without `--source`,
-# chromium_workspace.py fills the source and host in from it.
 #MISE lock="crest-chromium-workspace"
 """Select a reproducible configuration in an idle Chromium output.
 

@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 #MISE description="Check the native host in the workspace's Chromium source; `--apply` installs it, `--record-layers` records its layers"
 #MISE raw_args=true
-# Every worktree shares the one Chromium workspace. Without `--source`,
-# chromium_workspace.py fills the source and host in from it.
 #MISE lock="crest-chromium-workspace"
 """Validate or install Crest's native host overlay into its pinned external Chromium tree.
 
@@ -24,13 +22,6 @@ from chromium_host import host_patch, layer_patch, layer_roots, patch_sections, 
 
 
 def host_inputs(repo: Path, host: str = chromium_host.MAC) -> dict:
-    """The reviewed hashes of every file `host`'s patches change: as the
-    pinned source holds it, and as the last of its layers leaves it.
-
-    Each layer records a file as the layers before it left it, so a layer
-    whose starting point is not where the one before ends means one of them
-    was reviewed against other bytes.
-    """
     merged = {}
     for root in layer_roots(host, repo):
         recorded = root / "host-inputs.json"

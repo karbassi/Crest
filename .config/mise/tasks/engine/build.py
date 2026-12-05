@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 #MISE description="Build the workspace's configured Chromium; `--jobs N`, `--output DIR`"
 #MISE raw_args=true
-# Every worktree shares the one Chromium workspace. Without `--source`,
-# chromium_workspace.py fills the source and host in from it.
 #MISE lock="crest-chromium-workspace"
 """Build an externally prepared Chromium baseline without exhausting the host disk."""
 
