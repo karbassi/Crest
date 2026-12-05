@@ -218,6 +218,7 @@ def restore_host_times(directory, source):
 
 
 def restore_host_base(source, previous, desired):
+    # ADR 0004: a run that stopped before writing host.json leaves the source at the new patch
     target_states = {name: set(hashes.values()) for name, hashes in desired.items()}
     target_states.update({name: {hashes["before"]} for name, hashes in previous["inputs"].items()
                           if name not in desired})

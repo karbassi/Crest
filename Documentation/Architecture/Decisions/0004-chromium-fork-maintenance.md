@@ -36,6 +36,10 @@ Google publishes a release's source archive a few hours after the release itself
 
 An update takes the "advance" path when the release keeps the milestone, every toolchain DEPS fetches and every tool the lock pins; anything else would leave stale compilers or tools in an advanced tree and needs a "fresh" source. Advancing rewrites only the files the release changes, so unchanged files keep their timestamps and Ninja recompiles only what changed; Crest's host is reversed first and installed again by the next build, so only a pinned tree with both its preparation and installed-host records can advance. The plan also reports whether the PGO profile rolled (which recompiles everything), how each host patch carries over, the pure virtual methods that changed in headers the overlay includes, helper apps packaging doesn't know, and the network traffic annotations the request review must look at. Code: `.config/mise/tasks/engine/fork.py` (`plan_update`, `advance_obstacles`, `advance`, `prepare_update`).
 
+### Reinstalling the host accepts a source already at the new patch
+
+Installing the host patches the source first and only then records the installed patch in `host.json`, so a run that stops between the two leaves a source already at the new patch while `host.json` still names the old one. Before reversing the old patch, the workspace accepts a source whose every input file already has a hash the new patch allows, and refuses anything else as a local edit; without that, the next build on the builder would stop with "Locally modified host source". Code: `.config/mise/lib/chromium_fork.py` (`restore_host_base`).
+
 ### Build adjustments are checked before any source changes
 
 Preparation and an advance both apply the lock's build adjustment patches without fuzz, so each is first tried against the release's files and a release they no longer fit stops before either touches a source. Code: `.config/mise/tasks/engine/fork.py` (`check_build_patches`).
