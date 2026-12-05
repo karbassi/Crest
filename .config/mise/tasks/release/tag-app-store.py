@@ -38,8 +38,7 @@ from crest_version import Version, VersionError, VersionHistory, main_ref  # noq
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
 BUNDLE_IDENTIFIER = "com.pauldavis.crest"
 API = "https://api.appstoreconnect.apple.com/v1"
-# The states of a version people can download: appVersionState, and the older
-# appStoreState App Store Connect still reports beside it.
+# ADR 0007: ASC reports both appVersionState and the older appStoreState
 LIVE_STATES = frozenset({"READY_FOR_DISTRIBUTION", "READY_FOR_SALE"})
 TAG_PREFIX = "ios-v"
 
@@ -48,11 +47,8 @@ class TagError(Exception):
     pass
 
 
-# MARK: - App Store Connect
-
 
 def raw_signature(der: bytes) -> bytes:
-    """The 64-byte r||s signature a JWT carries, from OpenSSL's DER encoding."""
     def integer(offset: int) -> tuple[bytes, int]:
         if der[offset] != 0x02:
             raise TagError("OpenSSL returned a malformed signature")
@@ -75,7 +71,6 @@ def encoded(data: bytes) -> str:
 
 
 def token(key_id: str, issuer: str, private_key: bytes, now: int | None = None) -> str:
-    """An ES256 token for the App Store Connect API, valid for ten minutes."""
     now = int(time.time()) if now is None else now
     header = encoded(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
     claims = encoded(json.dumps({"iss": issuer, "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"}).encode())
@@ -97,8 +92,6 @@ def get(path: str, bearer: str, query: dict[str, str]) -> dict:
 
 
 def live_version(versions: dict) -> str | None:
-    """The version string of the iOS version ready for distribution in an
-    appStoreVersions response, or None while none is."""
     for version in versions.get("data", []):
         attributes = version.get("attributes", {})
         state = attributes.get("appVersionState") or attributes.get("appStoreState")
@@ -126,15 +119,12 @@ def fetch_live_version() -> str | None:
     return live_version(versions)
 
 
-# MARK: - Tagging
-
 
 def git(*arguments: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(REPOSITORY_ROOT), *arguments], capture_output=True, text=True, check=check)
 
 
 def version_commit(repository_root: pathlib.Path, version: str, main: str | None = None) -> str:
-    """The commit on main's first-parent history that carries `version`."""
     tip = main_ref(repository_root, main)
     if tip is None:
         raise TagError("No main ref to find the version on; fetch origin/main")
@@ -147,7 +137,6 @@ def version_commit(repository_root: pathlib.Path, version: str, main: str | None
 
 
 def tag_release(version: str, commit: str, dry_run: bool) -> bool:
-    """Tags `commit` as the App Store's `version`. Answers whether it pushed a new tag."""
     tag = f"{TAG_PREFIX}{version}"
     existing = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}", check=False).stdout.strip()
     if existing == commit:

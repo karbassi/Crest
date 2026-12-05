@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Regenerate the contract codecs and models from CrestCore.Contracts"
-# What the generator reads: the contract records, the generator itself, the
-# string catalog, every Swift source (it scans them for string keys) and the
-# hand-written headers. mise skips the task while none of them changed since
-# its last run and every output is there.
+# ADR 0001: the generator scans every Swift source for string keys
 #MISE sources=[
 #MISE   "global.json",
 #MISE   "CrestCore/Directory.Build.*",
@@ -25,6 +22,5 @@
 #USAGE flag "--check" help="Fail when a generated file is stale instead of writing it"
 set -euo pipefail
 
-# MSBuild reads environment names as properties; an Xcode build phase's
-# TARGETNAME would rename the generator's assembly.
+# ADR 0001: MSBuild imports env vars; TARGETNAME would rename the generator
 exec env -u TARGETNAME dotnet run --project CrestCore/tools/CrestCore.Generator --nologo -- --root . ${usage_check:+--check}

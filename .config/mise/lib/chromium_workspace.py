@@ -1,20 +1,3 @@
-"""Run an engine build step on the prepared source in the Chromium workspace.
-
-The prepare, apply, configure and build tasks take the source directory and
-host explicitly, since the engine key hashes them. Run without `--source`,
-each hands its arguments here, which fills those in from the workspace,
-`--workspace`, else $CREST_CHROMIUM_WORKSPACE, else ~/Dev/CrestChromium, the
-same layout the builders use, and runs the step again with them:
-
-- the Mac's source is the one `engine:fork` manages, under
-  `sources/<preparation key>/src`, and preparing it or installing the host
-  (`apply --apply`) goes through that workspace, so it keeps its records;
-- another host's is `<engine key>/src`, as the Windows engine workflow lays
-  it out, so a change to that host's engine inputs prepares a fresh source.
-
-This file is not an engine input, so changing these defaults needs no new
-engine. Every argument it does not recognise goes to the step unchanged.
-"""
 import argparse
 import os
 from pathlib import Path
@@ -33,7 +16,6 @@ def default_source(workspace: Path, host: str) -> Path:
 
 
 def options(arguments):
-    """The workspace and host `arguments` name, and the arguments left for the step."""
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--host", choices=sorted(chromium_engine.HOST_INPUTS))
@@ -49,7 +31,6 @@ def given(arguments, flag: str) -> bool:
 
 
 def run(step: str, arguments) -> int:
-    """Runs `step` on the workspace's source for the host, as the module docstring says."""
     workspace, host, rest = options(arguments)
     source = default_source(workspace, host)
     if host == chromium_engine.MAC and (step == "prepare" or (step == "apply" and rest == ["--apply"])):

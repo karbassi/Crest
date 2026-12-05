@@ -18,6 +18,7 @@ and implementation details.
   validation, dependencies, and public-source checks.
 - [Distribution](Distribution.md) covers release channels, signing,
   notarization, appcasts, and release verification.
+- [Decision records](Architecture/Decisions/README.md) explain the build, engine, and release tooling's non-obvious choices.
 
 ## Browser behavior
 

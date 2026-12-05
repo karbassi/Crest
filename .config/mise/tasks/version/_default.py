@@ -19,21 +19,12 @@ RELEASE_NOTES_CHECK = pathlib.Path(__file__).resolve().parents[1] / "notes/_defa
 
 
 class ReportedFailure(Exception):
-    """A step failed and already reported why; exit with its status."""
-
     def __init__(self, status: int) -> None:
         super().__init__(status)
         self.status = status
 
 
 class VersionMetadata:
-    """The files that carry a checkout's anchor version, and the rules they keep.
-
-    Config/Version.xcconfig holds only the release line's anchor version, which
-    builds start from, and the Info.plists take it from the build settings.
-    Published builds pass the version computed from git instead.
-    """
-
     PLIST_PATHS = (
         "CrestMac/Configuration/Crest-Info.plist",
         "CrestMobile/Configuration/CrestMobile-Info.plist",
@@ -53,7 +44,6 @@ class VersionMetadata:
         self.project_bundle = repository_root / "Crest.xcodeproj"
 
     def anchor_text(self) -> str:
-        """The MARKETING_VERSION value as written, or empty when no line spells one."""
         for line in self.version_file.read_text(encoding="utf-8").splitlines():
             match = self.MARKETING_VALUE.fullmatch(line)
             if match is not None:
@@ -61,7 +51,6 @@ class VersionMetadata:
         return ""
 
     def check(self, static: bool, quiet: bool = False) -> Version:
-        """Validate the metadata, or raise VersionError naming the first rule it breaks."""
         if not self.version_file.is_file():
             raise VersionError("Config/Version.xcconfig is missing.")
         if not self.project_file.is_file():
@@ -129,7 +118,6 @@ class VersionMetadata:
 
     @staticmethod
     def configured_file(project_lines: list[str], configuration: str) -> str | None:
-        """The file project.yml's top-level `configFiles:` gives `configuration`."""
         inside = False
         for line in project_lines:
             if line == "configFiles:":
@@ -144,7 +132,6 @@ class VersionMetadata:
         return None
 
     def check_build_settings(self, anchor: Version) -> None:
-        """Resolve each target's settings with Xcode, which must see the anchor and the local build number."""
         if not self.project_bundle.is_dir():
             raise VersionError("Crest.xcodeproj is missing; run XcodeGen first.")
         for target in self.TARGETS:
@@ -189,7 +176,6 @@ class VersionMetadata:
         return ""
 
     def open_release_line(self, requested_text: str | None) -> int:
-        """Make `requested_text` the anchor of a new release line; every later commit on main counts past it."""
         self.check(static=True, quiet=True)
         current = Version.parse(self.anchor_text())
 

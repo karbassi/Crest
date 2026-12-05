@@ -42,10 +42,7 @@ from chromium_fork import (REPO, Workspace, previous_engine, read_json, require_
 
 PART_SIZE = "1024m"
 CHECKSUMS = "SHA256SUMS"
-# The build stops this long before its deadline at the latest, when there is
-# too little time left to compile anything worth packing.
 MINIMUM_BUILD_SECONDS = 600
-# Folders the workspace keeps that no later job reads.
 UNPACKED = ("downloads", "scratch", "engines")
 
 
@@ -76,7 +73,6 @@ def ninja():
 
 
 def engine_sdk(xcode, lock):
-    """The SDK in `xcode` whose version the lock pins."""
     version = lock["performanceInputs"]["macSDKVersion"]
     folder = xcode / "Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs"
     for sdk in sorted(folder.glob("MacOSX*.sdk")):
@@ -87,8 +83,6 @@ def engine_sdk(xcode, lock):
 
 
 def prepare_runner(args):
-    """Keeps one Xcode, deletes what Chromium never uses, and installs the
-    Metal toolchain ANGLE compiles its shaders with."""
     xcode = args.xcode.resolve()
     if not xcode.is_dir():
         raise SystemExit(f"This image has no {args.xcode}")
@@ -103,7 +97,7 @@ def prepare_runner(args):
     home = Path.home()
     run("sudo", "rm", "-rf", os.environ.get("ANDROID_HOME") or home / "Library/Android", home / ".dotnet",
         "/usr/local/share/dotnet", home / ".ghcup")
-    # The tool cache keeps Go, which the build runs, and Python.
+    # ADR 0003: keep Go, which the build runs, and Python
     cache = Path(os.environ.get("RUNNER_TOOL_CACHE") or home / "hostedtoolcache")
     for tool in cache.glob("*"):
         if tool.name not in ("go", "Python"):
@@ -123,7 +117,6 @@ def prepare_runner(args):
                 raise SystemExit("Could not download the Metal toolchain")
             time.sleep(30)
     if args.rosetta:
-        # The smoke test launches each architecture, x64 through Rosetta.
         run("sudo", "softwareupdate", "--install-rosetta", "--agree-to-license")
     disk("After")
 
@@ -146,8 +139,6 @@ def fetch(args):
 
 
 def build(args):
-    """Compiles one architecture until `--until`; answers `status` finished,
-    or running when the next job carries on."""
     tree = workspace()
     destination = tree.lock["architectures"][args.cpu]["output"]
     budget = args.until - time.time()
@@ -163,7 +154,7 @@ def build(args):
     try:
         code = process.wait(timeout=budget)
     except subprocess.TimeoutExpired:
-        # The build wrapper stops its Ninja, which removes the outputs it was writing.
+        # ADR 0003: SIGTERM lets the wrapper stop Ninja, removing partial outputs
         process.send_signal(signal.SIGTERM)
         try:
             process.wait(timeout=600)
@@ -183,9 +174,6 @@ def build(args):
 
 
 def pack(args):
-    """Packs `args.what` into 1 GiB parts in `args.directory`, with their
-    checksums: `source`, the workspace without any architecture's output, or
-    one architecture's output."""
     tree = workspace()
     directory = args.directory.resolve()
     if directory.exists():
@@ -200,7 +188,7 @@ def pack(args):
         members, excludes = [f"{relative}/{tree.lock['architectures'][args.what]['output']}"], []
     else:
         raise SystemExit(f"Pack `source` or one of {', '.join(tree.lock['architectures'])}")
-    # pax keeps each timestamp to the nanosecond, which Ninja compares.
+    # ADR 0003: pax keeps nanosecond timestamps, which Ninja compares
     tar = subprocess.Popen(["tar", "-C", tree.root, "--format=pax", "-cf", "-", *excludes, *members],
                            stdout=subprocess.PIPE)
     zstd = subprocess.Popen(["zstd", "-q", "-T0", "-3"], stdin=tar.stdout, stdout=subprocess.PIPE)
@@ -216,8 +204,6 @@ def pack(args):
 
 
 def unpack(args):
-    """Unpacks what `pack` made into the workspace, deleting each part once
-    it is read, so the archive and the tree never need the disk together."""
     tree = workspace()
     tree.root.mkdir(parents=True, exist_ok=True)
     directory = args.directory.resolve()

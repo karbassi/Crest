@@ -15,7 +15,6 @@ cleanup() { if [[ -d "$build_root" ]]; then /usr/bin/trash "$build_root"; fi; }
 trap cleanup EXIT INT TERM HUP
 
 cd "$repo_root/CrestCore"
-# MSBuild fetches the content filter with mise's Python.
 CrestPython="$(python -c 'import sys; print(sys.executable)')"
 export CrestPython
 dotnet test tests/CrestCore.Tests --nologo

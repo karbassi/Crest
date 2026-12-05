@@ -1,30 +1,13 @@
-"""Identify the prebuilt Chromium engine a Crest source tree needs.
-
-The engine — Chromium with Crest's host patch and overlay compiled in — takes
-hours to build and cannot be built on a hosted runner, so releases download a
-prebuilt engine published once per engine revision and host. Its key hashes
-every input that is compiled into the engine: the pinned source lock, the host
-patch and its reviewed input hashes, the overlay sources, the engine contract
-headers copied into the tree, the scripts that prepare, configure and build it,
-and the host's own inputs, such as the Mac's host header or the Windows host
-profile and the layers it names. Anything else — the Swift UI framework, the desktop interface, the
-native core, packaging — is built per release.
-"""
 import json
 from pathlib import Path
 import subprocess
 
-# The build steps combine patches this way, so the code lives in chromium_host.py, which the key hashes.
+# ADR 0002: lives here because the engine key hashes how patches combine
 from chromium_host import (  # noqa: F401
     HEADERS, LAYERS, MAC, MAC_HEADER, REPO, WINDOWS, host_layers, host_patch, layer_roots, patch_sections)
 from input_key import input_key
 
-# Every helper app an engine may contain, by what follows "Chromium Helper" in
-# its name, and whether V8 in it maps executable memory and so needs the JIT
-# entitlement (chrome/installer/mac/signing/parts.py). A helper kind missing here
-# stops packaging and publishing: a new kind needs a decision about its
-# entitlements, and getting that wrong crashes every page in a signed build while
-# passing everything that runs unsigned.
+# ADR 0004: a wrong JIT entitlement crashes only signed builds
 ENGINE_HELPER_NAME = "Chromium Helper"
 ENGINE_HELPER_KINDS = {
     "": False,
@@ -38,15 +21,8 @@ ENGINE_HELPER_KINDS = {
 }
 
 ENGINE = "CrestEngines/Chromium"
-# The steps that prepare, install the host into, configure and build an
-# engine's source, each a task whose file is an engine input.
 STEPS = {step: f".config/mise/tasks/engine/{step}.py" for step in ("prepare", "apply", "configure", "build")}
 
-# Every engine's inputs, by name: the source, Crest's shared patches and overlay, the
-# contracts the binding compiles against, and the scripts that prepare,
-# configure and build it. Each host adds the inputs only its engine compiles,
-# its own files and the layers its profile names, so changing one host's
-# leaves every other host's published engine valid.
 COMMON_INPUTS = (
     "CrestEngines/Chromium/source.lock.json",
     "CrestEngines/Chromium/host-inputs.json",
@@ -63,14 +39,12 @@ HOST_INPUTS = {
 
 
 def inputs(host: str = MAC, repo: Path = REPO) -> tuple:
-    """Everything compiled into `host`'s engine."""
     if host not in HOST_INPUTS:
         raise SystemExit(f"No engine inputs for host {host}")
     return (*COMMON_INPUTS, *HOST_INPUTS[host], *(f"{LAYERS}/{name}" for name in host_layers(host, repo)))
 
 
 def unknown_engine_helpers(helpers) -> list:
-    """The names among `helpers`, paths to helper apps, that are no known kind."""
     return sorted(path.name for path in helpers if path.stem.startswith(ENGINE_HELPER_NAME)
                   and path.stem.removeprefix(ENGINE_HELPER_NAME) not in ENGINE_HELPER_KINDS)
 
@@ -80,22 +54,19 @@ def engine_key(repo: Path, host: str = MAC) -> str:
 
 
 def reversed_patch(text: str) -> str:
-    """`text` with its sections in reverse order, for `patch -R`."""
     return "".join(section for _, section in reversed(patch_sections(text)))
 
 
 def release_tag(key: str, host: str = MAC) -> str:
-    """The Mac engine keeps the tag it had before hosts."""
+    # ADR 0002: Mac tag omits the host name, as it did before hosts existed
     return f"chromium-engine-{key[:16]}" if host == MAC else f"chromium-engine-{host}-{key[:16]}"
 
 
 def asset_name(key: str, host: str = MAC) -> str:
-    """The Mac's universal engine, or another host's own."""
     return f"Crest-Chromium-Engine-{key[:16]}-universal.zip" if host == MAC else f"Crest-Chromium-Engine-{key[:16]}-{host}.zip"
 
 
 def release_ready(release, key, host=MAC):
-    """Require a complete published engine matching the full input key."""
     if release is None or release.get("draft"):
         return False
     asset = asset_name(key, host)

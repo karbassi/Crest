@@ -33,10 +33,8 @@ import chromium_host
 
 ARCHIVE = "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-{version}-lite.tar.xz"
 CIPD = "https://chrome-infra-packages.appspot.com/prpc/cipd.Repository/ResolveVersion"
-# A DEPS below src is read as part of Chromium, not as its own standalone checkout.
 DEPS_EMBEDDED = {"build_with_chromium": True, "dawn_standalone": False}
 CIPD_PLATFORM = {"platform": "mac-arm64", "os": "mac", "arch": "arm64"}
-# Upstream files an update reads to find what changed under Crest's overlay and packaging.
 HELPER_LIST = "chrome/installer/mac/signing/parts.py"
 HELPER_APP = re.compile(r"Helpers/\{0\.product\} Helper( \([^)]+\))?\.app")
 ANNOTATIONS = "tools/traffic_annotation/summary/annotations.xml"
@@ -46,11 +44,10 @@ INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s+"([^"]+)"', re.MULTILINE)
 
 
 class ArchiveNotPublished(ValueError):
-    """Google publishes a release's source archive a few hours after the release."""
+    pass
 
 
 def within_directories(root, path):
-    """Whether every directory between `root` and `path` is a real directory rather than a link."""
     current = root
     for part in path.relative_to(root).parts[:-1]:
         current = current / part
@@ -60,7 +57,6 @@ def within_directories(root, path):
 
 
 def make_directory(root, path):
-    """Make `path` a directory, replacing any file or link at it or above it within `root`."""
     current = root
     for part in path.relative_to(root).parts:
         current = current / part
@@ -70,14 +66,6 @@ def make_directory(root, path):
 
 
 def advance(pinned, target, previous_archive):
-    """Move the built tree of `pinned` in place to `target`'s release, rewriting only the files that release changes.
-
-    For a release on the same milestone whose toolchains and tools are
-    unchanged, which `plan_update` decides. Files the new archive leaves as
-    they were keep their timestamps, so Ninja recompiles only what the release
-    changed. The tree takes the target's directory; Crest's host is reversed
-    here and installed again by the next build.
-    """
     if building():
         raise ValueError("Wait for the active Chromium build before advancing its source")
     installed = read_json(pinned.directory / "host.json")
@@ -91,12 +79,10 @@ def advance(pinned, target, previous_archive):
         raise ValueError("The new source archive does not match the lock")
     write_json(pinned.directory / ADVANCING, {"from": pinned.lock["chromium"]["version"],
                                               "to": target.lock["chromium"]["version"]})
-    # The next build installs the host again; the files it gives their old bytes keep their timestamps.
     remember_host_times(pinned.directory, pinned.source, installed["inputs"])
     subprocess.run(["patch", "--batch", "--fuzz=0", "-R", "-p1", "-s"], cwd=pinned.source, text=True, check=True,
                    input=chromium_engine.reversed_patch(installed["patch"]))
-    # Preparation puts the Mac toolchains and pinned tools at these paths; the
-    # archive's own copies there are for the Linux host that exported it.
+    # ADR 0004: these paths hold Mac tools; the archive's copies are Linux's
     tools = tuple(path.removeprefix("src/") + "/" for path in [*target.lock["dependencies"], *target.lock["cipd"]])
     build_patched = {}
     for relative in target.lock["crestPatches"]:
@@ -108,8 +94,6 @@ def advance(pinned, target, previous_archive):
         path = pinned.source / name
         if name.startswith(tools):
             continue
-        # A release can turn a file into a directory or the reverse; whatever
-        # is in the way of the member's own type goes first.
         if member.isdir():
             if not path.is_dir() or path.is_symlink():
                 make_directory(pinned.source, path)
@@ -125,13 +109,12 @@ def advance(pinned, target, previous_archive):
             changed.append(name)
         elif member.isfile():
             data = stream.extractfile(member).read()
-            # The mode preparation's "tar" extraction filter leaves a file.
+            # ADR 0004: matches preparation's tar filter so both trees are identical
             mode = stat.S_IMODE(member.mode) & 0o755
             if name in build_patched:
                 originals[name] = data
                 continue
             if not path.is_symlink() and path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data:
-                # Same contents: a new mode is applied, and the timestamp is kept.
                 if stat.S_IMODE(path.stat().st_mode) != mode:
                     path.chmod(mode)
                     changed.append(name)
@@ -141,7 +124,6 @@ def advance(pinned, target, previous_archive):
             path.write_bytes(data)
             path.chmod(mode)
             changed.append(name)
-    # Crest's build adjustments, applied to the new release's copies of the files they change.
     with tempfile.TemporaryDirectory(prefix="crest-advance-") as temporary:
         scratch = Path(temporary)
         for name, data in originals.items():
@@ -157,14 +139,11 @@ def advance(pinned, target, previous_archive):
     removed = []
     for name, member, _ in archive_members(previous_archive):
         path = pinned.source / name
-        # A directory the release replaced with a link leads elsewhere in the tree,
-        # possibly to a file the release just installed; nothing is removed through it.
+        # ADR 0004: never remove through a link the release put in place of a dir
         if (name not in names and not name.startswith(tools) and not member.isdir()
                 and within_directories(pinned.source, path) and (path.exists() or path.is_symlink())):
             path.unlink()
             removed.append(name)
-    # Directories the release no longer has, as a fresh source wouldn't have
-    # them, deepest first so a parent is looked at after its children.
     parents = {parent for name in removed for parent in Path(name).parents if parent != Path(".")}
     for parent in sorted(parents, key=lambda parent: len(parent.parts), reverse=True):
         directory = pinned.source / parent
@@ -186,7 +165,6 @@ def advance(pinned, target, previous_archive):
 
 
 def refresh_host_inputs(repo, source, installed=None):
-    """Check the host patches apply without fuzz before pinning new upstream bytes."""
     host = repo / ENGINE
     patch = chromium_engine.host_patch(repo)
     names = list(dict.fromkeys(name for name, _ in chromium_engine.patch_sections(patch)))
@@ -208,8 +186,6 @@ def refresh_host_inputs(repo, source, installed=None):
             for name, expected in previous["inputs"].items():
                 if sha256(root / name) != expected["after"]:
                     raise ValueError(f"Existing update workspace has a modified host: {name}")
-            # A retried update may already have its host installed. Reconstruct
-            # pristine inputs in the temporary copy, leaving the live build intact.
             subprocess.run(["patch", "--batch", "--fuzz=0", "-R", "-p1"],
                            input=chromium_engine.reversed_patch(previous["patch"]), cwd=root, text=True, check=True)
         for name in names:
@@ -221,11 +197,10 @@ def refresh_host_inputs(repo, source, installed=None):
 
 
 def resolve_cipd(package, version):
-    """The SHA-256 instance digest CIPD holds for `package` at `version`."""
     request = urllib.request.Request(CIPD, data=json.dumps({"package": package, "version": version}).encode(),
                                      headers={"Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(request, timeout=60) as response:
-        # pRPC prefixes its JSON with an anti-XSSI line.
+        # ADR 0002: pRPC prefixes its JSON with an anti-XSSI line
         instance = json.loads(response.read().decode().split("\n", 1)[1])["instance"]
     if instance["hashAlgo"] != "SHA256":
         raise ValueError(f"CIPD returned an unexpected digest for {package}")
@@ -233,14 +208,6 @@ def resolve_cipd(package, version):
 
 
 def deps_cipd(deps_text, directory):
-    """{checkout path: [(package, version, version file)]} for the CIPD packages a DEPS file pins on this host.
-
-    `directory` is where the DEPS file sits in the checkout, such as "src/". An
-    entry whose condition is false on this host, such as an Android one, is not
-    part of this build. A version kept in a file comes back as that file's
-    checkout path, with no version, for the caller to read; any other form is
-    an error rather than a package left out.
-    """
     scope = {}
     exec(deps_text, {"Var": lambda name: "{" + name + "}", "Str": str}, scope)
     variables = {**scope.get("vars", {}), **chromium_host.MAC_DEPS_VARIABLES,
@@ -276,7 +243,6 @@ def deps_cipd(deps_text, directory):
 
 
 def archive_members(archive):
-    """Each (path below the top directory, member, stream) of a source archive, decompressed on every core."""
     process = subprocess.Popen(["xz", "-dc", "-T0", str(archive)], stdout=subprocess.PIPE)
     try:
         with tarfile.open(fileobj=process.stdout, mode="r|") as stream:
@@ -284,7 +250,7 @@ def archive_members(archive):
                 name = member.name.split("/", 1)[1] if "/" in member.name else ""
                 if name:
                     yield name, member, stream
-        # The archive's trailing padding follows its last member.
+        # ADR 0004: let xz finish past the archive's trailing padding
         while process.stdout.read(1 << 20):
             pass
         if process.wait():
@@ -297,7 +263,6 @@ def archive_members(archive):
 
 
 def read_archive(archive, names):
-    """{path: bytes} for the regular files at `names` below the archive's top directory; absent ones are left out."""
     wanted, found = set(names), {}
     for name, member, stream in archive_members(archive):
         if name in wanted and member.isfile():
@@ -308,7 +273,6 @@ def read_archive(archive, names):
 
 
 def archive_files(archive, version, paths):
-    """{checkout path: text} for files under src in the Chromium source archive."""
     found = read_archive(archive, [path.removeprefix("src/") for path in paths])
     if missing := sorted(path for path in paths if path.removeprefix("src/") not in found):
         raise ValueError(f"The source archive is missing {', '.join(missing)}")
@@ -316,7 +280,6 @@ def archive_files(archive, version, paths):
 
 
 def candidate_lock(repo, root, version):
-    """The source lock for Chrome `version`, resolved from its own DEPS; the running build is untouched."""
     lock = read_json(repo / ENGINE / "source.lock.json")
     if release_version(version) <= release_version(lock["chromium"]["version"]):
         raise ValueError("Upstream updates must advance the pinned release")
@@ -333,7 +296,6 @@ def candidate_lock(repo, root, version):
                         "hashManifest": manifest, "sourceArchiveSha256": checksums[0][0]}
     archive = root / "downloads" / url.rsplit("/", 1)[1]
     fetch(url, archive, checksums[0][0])
-    # The archive's own DEPS names the CIPD tool versions and the PGO profile.
     deps = ("src/", "src/third_party/dawn/", "src/third_party/devtools-frontend/src/")
     profile_files = {cpu: "src/" + architecture["pgoProfileFile"] for cpu, architecture in lock["architectures"].items()}
     found = archive_files(archive, version, [directory + "DEPS" for directory in deps] + list(profile_files.values()))
@@ -364,19 +326,17 @@ def candidate_lock(repo, root, version):
 
 
 def apply_section(text, path, section):
-    """`text`, the file at `path`, with one patch section applied without fuzz, or None when it does not apply."""
     with tempfile.TemporaryDirectory(prefix="crest-section-") as temporary:
         target = Path(temporary) / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
-        # --forward: a patch whose change the file already has must not pass by applying in reverse.
+        # ADR 0002: --forward so an already-applied change can't pass in reverse
         result = subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-s", "--no-backup-if-mismatch"],
                                 input=section, cwd=temporary, text=True, capture_output=True)
         return target.read_text() if result.returncode == 0 else None
 
 
 def merge_three_way(ours, base, theirs):
-    """(merged text, whether it conflicts) for Crest's change from `base` to `ours` carried onto `theirs`."""
     with tempfile.TemporaryDirectory(prefix="crest-merge-") as temporary:
         files = [Path(temporary) / name for name in ("ours", "base", "theirs")]
         for file, text in zip(files, (ours, base, theirs)):
@@ -389,19 +349,6 @@ def merge_three_way(ours, base, theirs):
 
 
 def rebase_patches(repo, pinned, release, report):
-    """Carry each host patch from the pinned upstream files to a new release's, in series order.
-
-    `pinned` and `release` map each patched path to its upstream text; a path
-    the release lacks maps to None. A section that applies to the release's file
-    without fuzz is kept, including one already rebased for that release.
-    Otherwise Crest's change is merged three ways onto the release's file: a
-    clean merge gives a rebased section, and a conflicting one is written with
-    diff3 markers; a merge that leaves the release's file as it is means the
-    release already has Crest's change, and the section is dropped. Writes the
-    rebased patch files, conflicts and `report.json` below `report`, and returns
-    {patch: {path: status}}, where each status is unchanged, applies, rebased,
-    upstream, conflict or missing.
-    """
     patches = repo / ENGINE / "Patches"
     series = [line.split("#", 1)[0].strip() for line in (patches / "series").read_text().splitlines()]
     shutil.rmtree(report / "Patches", ignore_errors=True)
@@ -414,8 +361,6 @@ def rebase_patches(repo, pinned, release, report):
         header, sections = text[:text.index("--- a/")], []
         for path, section in chromium_engine.patch_sections(text):
             base, theirs = before[path], after[path]
-            # A section rebased for the release no longer applies to the pinned file,
-            # which then has no known state for the patches after it.
             ours = apply_section(base, path, section) if base is not None else None
             before[path] = ours
             if theirs is None:
@@ -445,11 +390,6 @@ def rebase_patches(repo, pinned, release, report):
 
 
 def check_build_patches(repo, lock, release):
-    """{patch: "applies" or "fails"} for the lock's build adjustments, applied in order to the release's files.
-
-    Preparation and an advance both apply them without fuzz, so a release they
-    no longer fit must stop before either touches a source.
-    """
     results = {}
     with tempfile.TemporaryDirectory(prefix="crest-build-patches-") as temporary:
         scratch = Path(temporary)
@@ -465,7 +405,6 @@ def check_build_patches(repo, lock, release):
 
 
 def interface_changes(pinned, release):
-    """{header: {"added": [...], "removed": [...]}} for the pure virtual methods that changed in each header."""
     changes = {}
     for header in sorted(set(pinned) | set(release)):
         old, new = ({" ".join(item.split()) for item in PURE_VIRTUAL.findall((files.get(header) or b"").decode(errors="replace"))}
@@ -476,11 +415,6 @@ def interface_changes(pinned, release):
 
 
 def advance_obstacles(lock, candidate, pinned_toolchains, release_toolchains):
-    """Why the built tree can't move to `candidate`'s release in place; none when only the source changes.
-
-    A new milestone, a toolchain its DEPS fetches or a tool the lock pins would
-    leave stale compilers or tools in an advanced tree.
-    """
     version = candidate["chromium"]["version"]
     reasons = []
     if release_version(version)[0] != release_version(lock["chromium"]["version"])[0]:
@@ -493,16 +427,6 @@ def advance_obstacles(lock, candidate, pinned_toolchains, release_toolchains):
 
 
 def plan_update(repo, root, version, allow_major=False, report=None):
-    """Decide how to move the pinned engine to `version` and check Crest's patches against it, changing nothing.
-
-    The path is "advance" when the release keeps the milestone, every toolchain
-    DEPS fetches and every pinned tool: the built tree then moves in place and
-    Ninja recompiles only what changed. Anything else needs a "fresh" source.
-    The plan also reports whether the PGO profile rolled, which recompiles
-    everything; how each host patch carries over; the pure virtual methods that
-    changed in the headers the overlay includes; helper apps packaging doesn't
-    know; and the network traffic annotations the request review must look at.
-    """
     lock = read_json(repo / ENGINE / "source.lock.json")
     current = lock["chromium"]["version"]
     milestone = release_version(version)[0] != release_version(current)[0]
@@ -557,7 +481,6 @@ def plan_update(repo, root, version, allow_major=False, report=None):
 
 
 def deps_dependencies(text):
-    """The toolchains a DEPS file has preparation fetch for this host, read as engine:prepare reads them."""
     spec = importlib.util.spec_from_file_location("prepare_chromium", REPO / chromium_engine.STEPS["prepare"])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -569,13 +492,6 @@ def deps_dependencies(text):
 
 
 def make_room_for_milestone(root, pinned, workspace, pinned_key, repository=None):
-    """Remove the pinned source when a new milestone's fresh source doesn't fit beside it.
-
-    Once Google promotes a milestone to full stable, the one before it gets no
-    more stable fixes, so its source only rebuilds an engine that isn't
-    published yet. An unpublished pinned engine keeps its source, and the
-    update stops saying how much space it needs.
-    """
     free = shutil.disk_usage(root).free
     if free >= PREPARE_FREE_GIB * 1024**3 or not pinned.directory.is_dir() or pinned.directory == workspace.directory:
         return []
@@ -590,12 +506,6 @@ def make_room_for_milestone(root, pinned, workspace, pinned_key, repository=None
 
 
 def prepare_update(repo, root, version, allow_major=False, timings=None, replace_published_pinned=False):
-    """Plan the update, then prepare its source: the pinned tree advanced in place, or a fresh one.
-
-    With `replace_published_pinned`, a milestone whose fresh source doesn't fit
-    beside the pinned one removes the pinned source first, when its engine is
-    published.
-    """
     timings = {} if timings is None else timings
     with timed(timings, "plan"):
         plan, candidate = plan_update(repo, root, version, allow_major)
@@ -605,12 +515,10 @@ def prepare_update(repo, root, version, allow_major=False, timings=None, replace
     lock_path, host_path = repo / ENGINE / "source.lock.json", repo / ENGINE / "host-inputs.json"
     original_lock, original_host = lock_path.read_bytes(), host_path.read_bytes()
     pinned = Workspace(root, repo)
-    # The pinned engine, whose source a milestone may replace once it is published.
     replace_pinned = replace_published_pinned and plan.get("milestone")
     pinned_key = chromium_engine.engine_key(repo) if replace_pinned else None
     if (pinned.directory / ADVANCING).exists():
         raise ValueError(f"An advance to a new release stopped partway at {pinned.directory}. Inspect it before updating.")
-    # Only a pinned tree that a build installed Crest's host in can be reversed and advanced.
     can_advance = plan["path"] == "advance" and all((pinned.directory / name).is_file()
                                                     for name in ("prepared.json", "host.json"))
     try:
@@ -622,8 +530,6 @@ def prepare_update(repo, root, version, allow_major=False, timings=None, replace
                 print(json.dumps(advance(pinned, workspace, previous)), flush=True)
                 refresh_host_inputs(repo, workspace.source)
             else:
-                # Every fresh source needs its own directory. Keep only the checkout's own,
-                # which its branch still builds from, and this update's; any other is superseded.
                 for name in prune_sources(root, {pinned.directory.name, workspace.directory.name}):
                     print(f"Removed superseded Chromium source {name}", flush=True)
                 if replace_pinned:
@@ -639,7 +545,6 @@ def prepare_update(repo, root, version, allow_major=False, timings=None, replace
 
 
 def adopt(workspace, source):
-    """Move an existing prepared source and build on the same volume into the workspace."""
     source = source.expanduser().resolve()
     if source == workspace.source:
         raise ValueError("This source is already in the managed workspace")
@@ -658,7 +563,6 @@ def adopt(workspace, source):
     if workspace.directory.exists():
         raise ValueError(f"Destination already exists: {workspace.directory}")
     workspace.directory.mkdir(parents=True)
-    # rename on the same volume preserves all output files without a second copy.
     source.rename(workspace.source)
     try:
         source.symlink_to(workspace.source, target_is_directory=True)
@@ -802,7 +706,6 @@ def main():
 
 
 def skip(reason):
-    """End a scheduled update without building, leaving a notice in the run."""
     print(f"::notice title=Chromium::{reason}")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with Path(output).open("a") as stream:

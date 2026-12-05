@@ -3,7 +3,6 @@
 //MISE alias="desktop:parity"
 //USAGE arg "<command>" help="arrange, capture, capture-click or capture-hover"
 //USAGE arg "<arguments>" var=#true help="NATIVE_PID SVELTE_PID, then the gesture or pointer positions, a new folder and optionally milliseconds"
-// Operates on the two comparison processes printed by desktop/compare.py.
 import AppKit
 import CoreMedia
 import ImageIO

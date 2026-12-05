@@ -87,8 +87,6 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
-      # Rust builds the content filter when a change makes its sources differ
-      # from the published lock.
       - uses: ./.github/actions/setup-mise
         with:
           tools: dotnet python rust
@@ -151,7 +149,6 @@ jobs:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
 
-      # npm's prepare runs the contract generator, which writes the TypeScript models.
       - uses: ./.github/actions/setup-mise
         with:
           tools: node dotnet

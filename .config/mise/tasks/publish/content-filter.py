@@ -30,7 +30,6 @@ def run(*command, **kwargs):
 
 
 def verified_archives(folder: Path, key: str) -> list:
-    """Every family's archive and manifest in `folder`, each archive checked against its manifest."""
     paths = []
     for family in sorted(content_filter.FAMILY_HOSTS):
         archive = folder / content_filter.asset_name(key, family)
@@ -67,7 +66,7 @@ def main():
     if release and key not in release["body"]:
         raise SystemExit(f"{tag} names a different key; refusing to change it")
     held = {item["name"] for item in release["assets"]} if release else set()
-    # A published release only ever gains what it lacks; a draft is replaced.
+    # ADR 0005: a published release only gains assets; a draft is replaced
     missing = [path for path in paths if release is None or release["isDraft"] or path.name not in held]
     if release and not release["isDraft"] and not missing:
         print(f"{tag} is already published.")

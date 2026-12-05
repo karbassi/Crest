@@ -1,4 +1,3 @@
-"""Crest's maintained Chromium patch fork and persistent build workspace."""
 from __future__ import annotations
 
 import contextlib
@@ -28,55 +27,34 @@ from chromium_engine import ENGINE, REPO
 from chromium_host import building, fetch, sha256  # noqa: F401
 
 REPOSITORY = "crest-browser/Crest"
-# The directory the workspace's Actions runner works in.
 RUNNER_WORK = "runner-work"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+")
-# A prepared source directory is named by its preparation key's first 20 hex digits.
+# ADR 0004: workspace sources are named so pruning can recognise them
 SOURCE_NAME = re.compile(r"[0-9a-f]{20}")
 PREPARATION_FIELDS = ("chromium", "dependencies", "cipd", "crestPatches")
-# Where the architectures' browsers merge into the one universal engine a
-# release packages.
 UNIVERSAL_OUTPUT = "out/CrestUniversal"
-# The macOS name of each architecture the lock names by its GN `target_cpu`.
 MACHINES = {"arm64": "arm64", "x64": "x86_64"}
-# The first bytes of a universal, 64-bit or 32-bit Mach-O file.
 MACH_O_MAGIC = (bytes.fromhex("cafebabe"), bytes.fromhex("cffaedfe"), bytes.fromhex("cefaedfe"))
-# The marker Crest's entry point, Overlay/chrome/app/crest_exe_main_mac.cc,
-# leaves in the browser executable. Keep the two spellings identical.
+# ADR 0004: must match kLaunchSentinel in crest_exe_main_mac.cc
 LAUNCH_SENTINEL = b"crest-browser-launch"
-# The resources Crest's entry point reads to decide how a launch starts: a
-# product names its own profile folder, an experiment requires one.
+# ADR 0004: must match the resource names Crest's entry point reads
 PRODUCT_HOST = "Crest-Native-Host"
 EXPERIMENT_HOST = "Crest-Isolated-Experiment"
 HOST_MARKERS = ("Crest-App-Owned-Host", PRODUCT_HOST, EXPERIMENT_HOST)
-# The status Crest's entry point exits with when an experiment names no profile folder.
+# ADR 0004: entry point's exit when an experiment names no profile folder
 EXPERIMENT_REFUSED = 64
-# Under a home folder: where a product keeps its engine profiles, and Chromium's
-# default folder, which every other Chromium also opens.
 PRODUCT_PROFILES = "Library/Application Support/Crest/Chromium"
 DEFAULT_PROFILES = "Library/Application Support/Chromium"
-# The profile the upgrade check makes with the previous engine.
 UPGRADE_PROFILE = "Crest-Upgrade-Check"
-# A stable app release's tag. Its engine made most people's profiles.
 STABLE_RELEASE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
-# How long a launch check waits, long enough for Rosetta's first translation
-# of a fresh framework.
+# ADR 0003: long enough for Rosetta's first translation of the framework
 LAUNCH_TIMEOUT = 180
 LSREGISTER = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework"
               "/Support/lsregister")
-# Present while a tree is being moved to a new release in place.
 ADVANCING = "advancing.json"
-# Each installed host file's hash and timestamp, kept while the host is
-# reversed, so a reinstall that gives a file its old bytes gives it its old
-# timestamp too.
 HOST_TIMES = "host-times.json"
-# The free space a fresh source preparation requires.
 PREPARE_FREE_GIB = 50
-# Google's release notes, which say what each release fixes and whether it is an
-# early stable build that reaches only a small share of people first.
 RELEASE_NOTES = "https://chromereleases.googleblog.com/feeds/posts/default?alt=json&max-results=80"
-# The title of the note that promotes a desktop release to everyone on the
-# Stable channel. Early and Extended Stable notes have titles of their own.
 FULL_STABLE = "Stable Channel Update for Desktop"
 NOTED_VERSIONS = re.compile(r"\b(\d+\.\d+\.\d+\.)(\d+)((?:/\.\d+)*)")
 SEVERITY = re.compile(r"\b(Critical|High|Medium|Low)\s+(CVE-\d{4}-\d+)")
@@ -106,14 +84,6 @@ def release_version(version):
 
 
 def select_update(current, releases, allow_major=False, stable_milestone=None):
-    """The newest release to update to: a fix on the pinned milestone, or a new milestone when allowed.
-
-    chromiumdash lists early stable builds among stable releases. A release
-    past `stable_milestone`, the newest milestone Google's notes promote to
-    full stable, is one of those: never a candidate, and the newest is
-    reported as `earlyStable`. Without that milestone, only the pinned one is
-    eligible and no release is called early stable.
-    """
     current_version = release_version(current)
     newer = [version for version in releases
              if VERSION.fullmatch(version) and release_version(version) > current_version]
@@ -137,7 +107,6 @@ def select_update(current, releases, allow_major=False, stable_milestone=None):
 
 
 def release_feed():
-    """Google's release notes feed, or None when it can't be read."""
     try:
         with urllib.request.urlopen(RELEASE_NOTES, timeout=60) as response:
             return json.load(response)
@@ -146,11 +115,6 @@ def release_feed():
 
 
 def stable_milestone(feed):
-    """The newest milestone Google's release notes promote to full stable on desktop, or None without notes.
-
-    Only a note titled "Stable Channel Update for Desktop" counts, and it names
-    its own release before any other version.
-    """
     milestones = []
     for entry in (feed or {}).get("feed", {}).get("entry", []):
         if entry.get("title", {}).get("$t", "").strip() != FULL_STABLE:
@@ -162,7 +126,6 @@ def stable_milestone(feed):
 
 
 def upstream_releases(policy):
-    """Chrome's releases on the policy's channel and platform, newest first, from chromiumdash."""
     upstream = policy["upstream"]
     query = urllib.parse.urlencode({"channel": upstream["channel"], "platform": upstream["platform"], "num": 50})
     with urllib.request.urlopen(f"{upstream['releases']}?{query}", timeout=60) as response:
@@ -171,8 +134,7 @@ def upstream_releases(policy):
 
 def validate_workspace(root, repo):
     root, repo = root.expanduser().resolve(), repo.resolve()
-    # The Actions runner the workspace hosts checks Crest out under its own
-    # work directory, which holds no Chromium source or build output.
+    # ADR 0004: the runner's work directory holds no Chromium source or output
     checked_out_by_runner = root / RUNNER_WORK in repo.parents
     if root == repo or repo in root.parents or (root in repo.parents and not checked_out_by_runner):
         raise ValueError("The build workspace must be separate from the Crest checkout")
@@ -182,7 +144,6 @@ def validate_workspace(root, repo):
 
 
 def remove_path(path):
-    """Remove whatever is at `path`: a file, a link, or a directory and everything in it."""
     if path.is_dir() and not path.is_symlink():
         shutil.rmtree(path)
     elif path.exists() or path.is_symlink():
@@ -191,7 +152,6 @@ def remove_path(path):
 
 @contextlib.contextmanager
 def timed(timings, step):
-    """Record how many seconds `step` took in `timings`."""
     start = time.monotonic()
     try:
         yield
@@ -201,7 +161,7 @@ def timed(timings, step):
 
 @contextlib.contextmanager
 def exclusive_workspace(root):
-    import fcntl  # Here, not at the top: Windows has no fcntl and imports the rest of this module.
+    import fcntl  # ADR 0001: imported here because Windows imports this module, lacks fcntl
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".crest-build.lock").open("a+") as stream:
         try:
@@ -212,12 +172,10 @@ def exclusive_workspace(root):
 
 
 def prune_downloads(root, lock):
-    """Remove cached source archives and PGO profiles that `lock` doesn't name, returning their names."""
     keep = {Path(lock["chromium"]["sourceArchive"]).name}
     keep |= {architecture["pgoProfile"] for architecture in lock["architectures"].values()}
     stale = [path for pattern in ("downloads/chromium-*-lite.tar.xz", "profiles/*.profdata")
              for path in sorted(root.glob(pattern)) if path.name not in keep]
-    # A running build reads its PGO profile in every compile command.
     if stale and building():
         raise ValueError("A Chromium build is running; remove cached archives and profiles after it finishes")
     for path in stale:
@@ -226,14 +184,12 @@ def prune_downloads(root, lock):
 
 
 def prune_sources(root, keep):
-    """Remove prepared sources not named in `keep`; each is a full checkout and build."""
     sources = root / "sources"
     if not sources.is_dir():
         return []
     stale = [directory for directory in sorted(sources.iterdir())
              if SOURCE_NAME.fullmatch(directory.name) and directory.name not in keep
              and directory.is_dir() and not directory.is_symlink()]
-    # A build started without the workspace lock may be compiling in one of them.
     if stale and building():
         raise ValueError("A Chromium build is running; remove superseded sources after it finishes")
     for directory in stale:
@@ -242,20 +198,12 @@ def prune_sources(root, keep):
 
 
 def remember_host_times(directory, source, inputs):
-    """Before Crest's host is reversed: the hash and timestamp of each file it installed.
-
-    Reversing the host and installing it again rewrites every file its patches
-    change, and many are headers most of Chromium includes. Ninja rebuilds by
-    timestamp, so without this a reinstall that gives the files the bytes they
-    had recompiles every source that includes one.
-    """
     times = {name: {"sha256": sha256(source / name), "mtime": (source / name).stat().st_mtime_ns}
              for name in inputs if (source / name).is_file() and not (source / name).is_symlink()}
     write_json(directory / HOST_TIMES, times)
 
 
 def restore_host_times(directory, source):
-    """After Crest's host is installed: each file with the bytes it had takes its timestamp back; answers how many."""
     record = directory / HOST_TIMES
     if not record.exists():
         return 0
@@ -270,8 +218,6 @@ def restore_host_times(directory, source):
 
 
 def restore_host_base(source, previous, desired):
-    # A legacy build may already have installed the desired reviewed patch
-    # without updating our marker. Accept that exact state, but no local edits.
     target_states = {name: set(hashes.values()) for name, hashes in desired.items()}
     target_states.update({name: {hashes["before"]} for name, hashes in previous["inputs"].items()
                           if name not in desired})
@@ -298,7 +244,6 @@ class Workspace:
         self.downloads = self.root / "downloads"
 
     def script(self, step, *args, capture=False):
-        """Runs engine build `step` (a chromium_engine.STEPS name) with `args`."""
         return run(sys.executable, self.repo / chromium_engine.STEPS[step], *args, capture=capture)
 
     def prepare(self):
@@ -360,13 +305,10 @@ class Workspace:
             smoke_engine(browser, self.root, self.lock, previous_engine(self.root, self.repo))
 
     def configure(self, sdk, ninja):
-        """Configure each architecture's performance build, in its own output of
-        the one prepared source, as a published engine requires."""
         for cpu, architecture in self.lock["architectures"].items():
             profile = download_profile(self.root, architecture)
             if performance_configuration_matches(self.source, self.lock, sdk, cpu):
-                # Preserve equivalent absolute paths in an adopted build. Rewriting its
-                # PGO path alone invalidates every compile command in Ninja.
+                # ADR 0002: regenerate in place; a new PGO path invalidates every compile
                 run(self.source / "buildtools/mac/gn", "gen", architecture["output"], "--fail-on-unused-args",
                     cwd=self.source)
             else:
@@ -379,9 +321,6 @@ class Workspace:
 
 
 def universal_engine(source, lock):
-    """Merge each architecture's browser into one universal `Chromium.app`,
-    with the universalizer Chromium ships for its own universal builds, and
-    answer it. Every executable must then hold every architecture."""
     browsers = [source / architecture["output"] / "Chromium.app" for architecture in lock["architectures"].values()]
     merged = source / UNIVERSAL_OUTPUT / "Chromium.app"
     if merged.exists():
@@ -393,8 +332,6 @@ def universal_engine(source, lock):
 
 
 def require_universal(browser, lock):
-    """Refuse a browser in which any executable or library lacks one of the
-    lock's architectures."""
     machines = {MACHINES[cpu] for cpu in lock["architectures"]}
     for path in sorted(browser.rglob("*")):
         if not path.is_file() or path.is_symlink():
@@ -408,13 +345,6 @@ def require_universal(browser, lock):
 
 
 def require_crest_launch(browser):
-    """Refuse a browser whose own executable lacks Crest's entry point.
-
-    That entry point names the product's engine profile folder, refuses an
-    experiment without one and runs Crest's native host before it opens the
-    framework. Upstream's links the framework and calls `ChromeMain` at once;
-    a host patch can still apply cleanly to a file the browser target no
-    longer builds, so check the executable itself, in every architecture."""
     executable = browser / "Contents/MacOS/Chromium"
     machines = subprocess.run(["lipo", "-archs", str(executable)], capture_output=True, text=True,
                               check=True).stdout.split()
@@ -437,10 +367,6 @@ def require_crest_launch(browser):
 
 
 def smoke_engine(browser, workspace, lock, previous=None):
-    """Require the universal `browser` to report the pinned version, and, as
-    each of the lock's architectures, the others through Rosetta, to render a
-    page, to open Crest's own profile folder when a launch names none, and to
-    open unchanged the profiles the `previous` engine made there."""
     with (browser / "Contents/Info.plist").open("rb") as stream:
         actual = plistlib.load(stream)["CFBundleShortVersionString"]
     if lock["chromium"]["version"] != actual:
@@ -453,8 +379,7 @@ def smoke_engine(browser, workspace, lock, previous=None):
         product = host_copy(browser, temporary / "Product.app", PRODUCT_HOST)
         experiment = host_copy(browser, temporary / "Experiment.app", EXPERIMENT_HOST)
         for machine in machines:
-            # Rosetta translates the whole framework on a fresh build's first
-            # launch, about 35 s on the build Mac, before the page runs.
+            # ADR 0003: Rosetta translates a fresh framework first, about 35 s
             timeout = 30 if machine == native else LAUNCH_TIMEOUT
             check_renders_page(browser / "Contents/MacOS/Chromium", scratch, timeout=timeout, machine=machine)
             check_launches_without_profile_folder(product, experiment, scratch, machine)
@@ -465,10 +390,6 @@ def smoke_engine(browser, workspace, lock, previous=None):
 
 @contextlib.contextmanager
 def launch_directory(prefix, parent=None):
-    """A temporary directory for the app copies a check launches. Launch
-    Services records each launched app, and the helper apps inside it, a moment
-    after it starts; once the directory is gone, every app that was in it is
-    unregistered, so no record outlives its copy."""
     apps = []
     try:
         with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as temporary:
@@ -483,9 +404,6 @@ def launch_directory(prefix, parent=None):
 
 
 def host_copy(browser, copy, marker):
-    """Clone `browser` to `copy` carrying only the host resource `marker`, so a
-    check can launch it as that composition starts. Its executable and
-    framework are the built ones."""
     run("cp", "-cR", browser, copy)
     resources = copy / "Contents/Resources"
     for name in HOST_MARKERS:
@@ -495,13 +413,9 @@ def host_copy(browser, copy, marker):
 
 
 def launch_without_profile_folder(app, home, machine=None):
-    """Run `app` as `machine` in a new `home`, naming no profile folder and
-    asking only for the folder its browser settles on, which it prints before
-    any profile is read. Answers the finished launch."""
     home.mkdir(parents=True)
     launcher = ["arch", f"-{machine}"] if machine else []
-    # Only the switch that reports the folder, and the mock keychain, so the
-    # launch never reaches a real keychain item.
+    # ADR 0003: only the folder switch and mock keychain; no real keychain
     process = subprocess.Popen([*launcher, str(app / "Contents/MacOS/Chromium"), "--crest-print-user-data-dir",
                                 "--use-mock-keychain"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                start_new_session=True,
@@ -517,15 +431,6 @@ def launch_without_profile_folder(app, home, machine=None):
 
 
 def check_launches_without_profile_folder(product, experiment, scratch, machine=None):
-    """Require Crest's launch to decide the profile folder when nothing names one.
-
-    Finder, the Dock, a login item, the default-browser role and an update's
-    relaunch start Crest with no switches, while every harness and review
-    launch names a `--user-data-dir`. Without the folder Crest's entry point
-    names, Chromium opens its default one, which every other Chromium shares,
-    and every Space starts empty. `product` and `experiment` carry only that
-    composition's host resource: the product must settle on Crest's own folder
-    and the experiment must refuse to start."""
     with tempfile.TemporaryDirectory(prefix="launch-", dir=scratch) as temporary:
         root = Path(temporary).resolve()
         home = root / "product"
@@ -546,8 +451,6 @@ def check_launches_without_profile_folder(product, experiment, scratch, machine=
 
 
 def stop_process_group(process):
-    """End a check's browser and every helper it started, and wait until all
-    are gone: a helper can outlive the browser and write into its folders."""
     for stop, grace in ((signal.SIGTERM, 10), (signal.SIGKILL, 10)):
         deadline = time.monotonic() + grace
         try:
@@ -556,16 +459,12 @@ def stop_process_group(process):
                 process.poll()
                 os.killpg(process.pid, 0)
                 time.sleep(0.1)
-        except (ProcessLookupError, PermissionError):  # The whole group has exited.
+        except (ProcessLookupError, PermissionError):
             break
     process.wait()
 
 
 def stop_helpers(folder, grace=30):
-    """Wait for every process whose command line names `folder` to exit, and
-    end any still running after `grace` seconds. Some helpers run outside the
-    browser's process group and keep writing its profile for a moment after it
-    exits, longer under Rosetta."""
     deadline = time.monotonic() + grace
     while True:
         listing = run("ps", "-axww", "-o", "pid=,command=", capture=True)
@@ -581,9 +480,6 @@ def stop_helpers(folder, grace=30):
 
 
 class FixtureSite:
-    """A local site for the upgrade check. `/signin` sets a persistent session
-    cookie; every page's title says whether the browser still sends it."""
-
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/signin":
@@ -617,9 +513,6 @@ class FixtureSite:
 
 
 def open_in_product_profile(executable, home, url, machine=None):
-    """Load `url` with `executable`, as `machine`, in the upgrade check's
-    profile in Crest's folder under `home`, and answer the page's title once
-    the browser exits by itself, which is when it has written the profile."""
     data = home / PRODUCT_PROFILES
     launcher = ["arch", f"-{machine}"] if machine else []
     with tempfile.TemporaryFile() as output:
@@ -644,15 +537,6 @@ def open_in_product_profile(executable, home, url, machine=None):
 
 
 def check_profile_upgrade(executable, previous, scratch, machines=(None,)):
-    """Require `executable` to open, unchanged, a profile the engine
-    `previous` made in Crest's folder.
-
-    The previous engine signs in to a local site in that profile. The new one
-    opens a copy of the folder as each of `machines`, then again, and must
-    still send the cookie and keep every tracked setting. A milestone that
-    stops reading what an earlier engine wrote, for example by changing the
-    keychain key for Crest's folder, signs every Space out and uninstalls its
-    extensions."""
     with FixtureSite() as site, tempfile.TemporaryDirectory(prefix="upgrade-", dir=scratch) as temporary:
         root = Path(temporary).resolve()
         made = root / "previous"
@@ -665,8 +549,6 @@ def check_profile_upgrade(executable, previous, scratch, machines=(None,)):
                 if (title := open_in_product_profile(executable, home, site.url(""), machine)) != "Signed in":
                     raise ValueError(f"On its {launch} as {machine or 'native'}, the engine found the previous "
                                      f"engine's profile {title or 'unreadable'}: its cookies are lost")
-                # Chromium records when it resets tracked settings, the extensions
-                # Crest installs among them, because it could not trust what was stored.
                 for name in ("Secure Preferences", "Preferences"):
                     path = home / PRODUCT_PROFILES / UPGRADE_PROFILE / name
                     if path.is_file() and read_json(path).get("prefs", {}).get("preference_reset_time"):
@@ -675,8 +557,6 @@ def check_profile_upgrade(executable, previous, scratch, machines=(None,)):
 
 
 def stable_engine_key(repo, repository):
-    """The key of the engine the newest stable release was built with, which
-    made most people's profiles. Its tag is fetched if the checkout lacks it."""
     releases = json.loads(run("gh", "release", "list", "--repo", repository, "--exclude-drafts",
                               "--exclude-pre-releases", "--limit", "100", "--json", "tagName", capture=True))
     tags = [release["tagName"] for release in releases if STABLE_RELEASE.fullmatch(release["tagName"])]
@@ -687,7 +567,7 @@ def stable_engine_key(repo, repository):
                       capture_output=True).returncode:
         run("git", "-C", repo, "fetch", "--quiet", "--depth=1", "--no-tags", f"https://github.com/{repository}.git",
             f"{ref}:{ref}")
-    # The release's own scripts key it, in their own interpreter, so none of this checkout's modules leak in.
+    # ADR 0002: release's own scripts, own interpreter; no module leaks in
     key = affected_prebuilts.commit_keys(ref, affected_prebuilts.ENGINE_INPUTS, affected_prebuilts.ENGINE_KEY,
                                          chromium_engine.MAC, repo=repo)
     if key is None:
@@ -696,8 +576,6 @@ def stable_engine_key(repo, repository):
 
 
 def published_engine(key, directory, repository):
-    """The published engine `key` as a `Chromium.app` in `directory`,
-    downloaded once and checked against its published checksum."""
     browser = directory / "Chromium.app"
     if browser.is_dir():
         return browser
@@ -705,7 +583,7 @@ def published_engine(key, directory, repository):
     release = chromium_engine.published_release(repository, key)
     if release is None or release.get("draft") or key not in (release.get("body") or ""):
         raise ValueError(f"{tag}, the engine to check profile upgrades from, is not published")
-    # Engines published before universal builds name their architecture.
+    # ADR 0002: engines published before universal builds name their arch
     names = {item["name"] for item in release.get("assets", []) if item.get("state") == "uploaded"}
     archives = sorted(name for name in names if name.startswith(f"Crest-Chromium-Engine-{key[:16]}-")
                       and name.endswith(".zip") and f"{name}.sha256" in names)
@@ -725,9 +603,6 @@ def published_engine(key, directory, repository):
 
 
 def previous_engine(root, repo):
-    """The published engine whose profiles a new engine must open: the newest
-    stable release's of the workflow's repository, else Crest's, kept in the
-    workspace. None when that is this engine."""
     repository = os.environ.get("GITHUB_REPOSITORY") or REPOSITORY
     key = stable_engine_key(repo, repository)
     if key == chromium_engine.engine_key(repo):
@@ -740,8 +615,6 @@ def previous_engine(root, repo):
 
 
 def check_renders_page(browser, scratch, timeout=30, machine=None):
-    """Require `browser`, run headless in a throwaway profile, to run a page's
-    JavaScript, as `machine` (an `arch` name) where one is given."""
     with tempfile.TemporaryDirectory(prefix="smoke-", dir=scratch) as profile:
         page = "data:text/html,<script>document.title='crest-'+(6*7)</script>"
         launcher = ["arch", f"-{machine}"] if machine else []
@@ -773,19 +646,11 @@ def check_renders_page(browser, scratch, timeout=30, machine=None):
                                  f"{waited:.0f} of {timeout} s, {ending}.\nOutput: "
                                  f"{output[-1000:].decode(errors='replace')}\nErrors: {errors[-2000:].decode(errors='replace')}")
         finally:
-            # macOS helpers can keep output pipes open after dump-dom completes.
-            # This checks rendering, then explicitly closes only its own process group.
+            # ADR 0003: helpers can hold output pipes open after dump-dom completes
             stop_process_group(process)
 
 
 def require_overlay_compiled(repo, source, ninja, output="out/CrestBaseline"):
-    """Refuse a build whose browser target compiles none of an overlay source.
-
-    Chromium sometimes folds the target Crest's host sources sit in into
-    another one, and a list GN accepts can still compile nothing. Every
-    overlay source must be an input of the `chrome` target the build makes,
-    not merely of some target in the graph, before hours are spent compiling.
-    """
     listing = run(ninja, "-C", source / output, "-t", "inputs", "chrome", capture=True)
     inputs = {os.path.normpath(os.path.join(output, line)) for line in listing.splitlines() if line}
     overlay = repo / ENGINE / "Overlay"
@@ -797,8 +662,6 @@ def require_overlay_compiled(repo, source, ninja, output="out/CrestBaseline"):
 
 
 def performance_configuration_matches(source, lock, sdk=None, cpu="arm64"):
-    """Whether `cpu`'s output is configured exactly as the lock pins it: its
-    arguments, the SDK and its architecture's PGO profile."""
     def assignments(text):
         values = {}
         for line in text.splitlines():
@@ -843,7 +706,6 @@ def download_profile(root, inputs):
 
 
 def noted_versions(text):
-    """Every full version a release note names, expanding "157.0.8103.78/.79" to both."""
     versions = set()
     for prefix, last, more in NOTED_VERSIONS.findall(text):
         versions |= {prefix + last} | {prefix + extra for extra in re.findall(r"\d+", more)}
@@ -851,12 +713,6 @@ def noted_versions(text):
 
 
 def release_notes(version, feed=None):
-    """What Google's release notes say about `version`, or the closest earlier noted release on its milestone.
-
-    Some releases, such as a respin that only changes the version, have no note
-    of their own; the summary then names the release it describes. Notes are
-    advisory, so a failure to read them is reported rather than raised.
-    """
     feed = release_feed() if feed is None else feed
     try:
         entries = feed["feed"]["entry"]

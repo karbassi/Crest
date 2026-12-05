@@ -65,7 +65,6 @@ def main() -> int:
         candidates = git_paths("ls-files", "-z", "--", "*.swift")
     else:
         candidates = changed(arguments.base)
-    # Existing Swift files outside generated sources, each once, in order.
     paths = list(dict.fromkeys(
         path for path in candidates
         if path.endswith(".swift") and "/Generated/" not in path and (ROOT / path).is_file()

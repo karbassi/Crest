@@ -1,12 +1,5 @@
 name: Prepare Windows Chromium engine
 
-# Builds and publishes the Windows engine for a commit whose win-x64 engine key
-# has no release, on the registered Windows builder, as Ensure Chromium engine
-# does for the Mac. The Windows release calls it for the commit it packages,
-# and a push to main that changes the engine's inputs runs it, so a merge
-# publishes its own engine. A manual run from main builds the pinned engine
-# and publishes it only when asked. The builder stays off until
-# CHROMIUM_WINDOWS_CI_ENABLED is true.
 on:
   workflow_call:
     inputs:
@@ -52,7 +45,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .config/mise/tasks/engine/status.py --host win-x64
       - name: Require an enabled builder for a missing engine
-        # Only a release's call needs the engine now; a push waits for the builder.
         if: steps.engine.outputs.ready != 'true' && inputs.source_sha != ''
         env:
           BUILD_ENABLED: ${{ vars.CHROMIUM_WINDOWS_CI_ENABLED }}
@@ -65,17 +57,13 @@ jobs:
   engine:
     name: Build the Windows engine
     needs: inspect
-    # The persistent builder only executes reviewed code: main, or a Stable
-    # tag on it, which the release preflight checks. A manual run always
-    # builds; the others build only a missing engine.
+    # ADR 0007: the self-hosted builder runs only reviewed code from main
     if: >-
       vars.CHROMIUM_WINDOWS_CI_ENABLED == 'true' &&
       (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) &&
       (needs.inspect.outputs.ready != 'true' || (inputs.source_sha == '' && github.event_name == 'workflow_dispatch'))
     runs-on: [self-hosted, Windows, X64, crest-chromium-windows]
-    # The builder has Windows PowerShell 5.1, not PowerShell 7, so every step
-    # names it; its `>>` writes UTF-16, which GitHub cannot read in
-    # $GITHUB_OUTPUT and $GITHUB_ENV, so those are appended as UTF-8.
+    # ADR 0007: PowerShell 5.1; its >> writes UTF-16 that GitHub can't read
     timeout-minutes: 1440
     permissions:
       contents: write
@@ -85,14 +73,12 @@ jobs:
     env:
       PYTHONUTF8: "1"
       JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
-      # A release's call and a push publish; a manual run only when asked.
       PUBLISH: ${{ inputs.source_sha != '' || github.event_name == 'push' || inputs.publish == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
-      # A run that waited behind another may find its engine published by it.
       - name: Look for the engine again
         id: recheck
         shell: powershell

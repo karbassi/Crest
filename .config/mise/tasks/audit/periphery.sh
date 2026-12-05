@@ -3,7 +3,6 @@
 set -euo pipefail
 [[ $OSTYPE == darwin* ]] || { echo "audit:periphery needs macOS and Xcode." >&2; exit 1; }
 
-# This file is .config/mise/tasks/audit/periphery.sh.
 repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-$(cd "$(dirname "$0")/../../../.." && pwd)}"
 periphery="${CREST_PERIPHERY:-}"
 
@@ -26,8 +25,7 @@ echo "Periphery findings are evidence, not deletion instructions."
 echo "Confirm references, builds, and tests before removing declarations; dynamic WebKit and AppKit entry points need manual review."
 echo "Periphery builds into its own cache under ~/Library/Caches; remove it when the audit is done."
 
-# The Chromium product's callers count as uses only when its scheme is scanned
-# too; the Crest scheme alone builds the WebKit app.
+# ADR 0001: Chromium product callers count only if its scheme is scanned
 schemes=(Crest CrestChromiumUIProduct CrestMobile)
 configurations=(Debug Release)
 

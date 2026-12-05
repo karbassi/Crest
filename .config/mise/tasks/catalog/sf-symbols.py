@@ -18,7 +18,6 @@ args = parser.parse_args()
 if not re.fullmatch(r"[0-9a-f]{40}", args.revision):
     parser.error("Use an immutable, 40-character commit SHA.")
 
-# This file is .config/mise/tasks/catalog/sf-symbols.py.
 root = Path(__file__).resolve().parents[4]
 base = f"https://raw.githubusercontent.com/SFSafeSymbols/SFSafeSymbols/{args.revision}/"
 source = base + "SymbolsGenerator/Sources/SymbolsGenerator/Resources/symbol_names.txt"

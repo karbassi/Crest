@@ -25,21 +25,15 @@ import re
 import sys
 
 
-# This file is .config/mise/tasks/lint/repository.py.
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 
 class CheckFailed(Exception):
-    """A check failed; the message says why."""
+    pass
 
-
-# MARK: - Identity
 
 
 class ProjectIdentity:
-    """The identities project.yml declares."""
-
-    # Each target's setting, and the value it keeps in every configuration.
     REQUIRED_SETTINGS = (
         ("Crest", "CREST_MAC_BUNDLE_IDENTIFIER", "com.pauldavis.crest"),
         ("Crest", "PRODUCT_BUNDLE_IDENTIFIER", "$(CREST_MAC_BUNDLE_IDENTIFIER)"),
@@ -54,11 +48,6 @@ class ProjectIdentity:
         self.lines = project.splitlines()
 
     def target_settings(self, target: str, key: str) -> list[str]:
-        """Every value `target` gives `key`, without quotes: its base setting and any configuration's override.
-
-        Only the target's own block under `targets:` counts, since other
-        targets declare the same settings.
-        """
         values = []
         in_targets = inside = False
         for line in self.lines:
@@ -91,15 +80,12 @@ def check_identity() -> None:
     print("Crest identity validation passed.")
 
 
-# MARK: - Cache hygiene
-
 
 GENERATED_DIRECTORIES = ("DerivedData", "build", ".build", ".swiftpm")
 GENERATED_PATTERNS = ("*.xcresult", "*.xctestproducts", "*.xcarchive", "*.ipa", "*.dSYM", "*.dSYM.zip")
 
 
 def generated_paths(root: str) -> list[str]:
-    """The build output under `root`, outside its .git."""
     paths = [os.path.join(root, name) for name in GENERATED_DIRECTORIES if os.path.exists(os.path.join(root, name))]
     for directory, directories, files in os.walk(root):
         if directory == root and ".git" in directories:
@@ -121,8 +107,6 @@ def check_cache_hygiene(root: str | None) -> None:
         raise CheckFailed(f"Repository-owned Xcode/Swift build artifacts must be removed before handoff:{listing}")
     print("Build-cache hygiene validation passed.")
 
-
-# MARK: - Command line
 
 
 def main() -> int:

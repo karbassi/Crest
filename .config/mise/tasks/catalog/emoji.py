@@ -16,7 +16,6 @@ import sys
 from urllib.request import Request, urlopen
 
 
-# This file is .config/mise/tasks/catalog/emoji.py.
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_UNICODE_VERSION = "17.0"
 DEFAULT_SOURCE_URL = (

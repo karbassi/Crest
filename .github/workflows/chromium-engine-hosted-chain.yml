@@ -1,11 +1,5 @@
 name: Compile one engine architecture on hosted runners
 
-# One architecture's compile for chromium-engine-hosted.yml. A hosted macOS
-# job may run for six hours and the compile can take longer, so each job here
-# compiles until BUILD_MINUTES after it started, packs its output and hands it
-# to the next, which carries on where it stopped. The job that finishes packs
-# the finished output, which the merge job takes, and the jobs after it are
-# skipped. Add jobs if the last one is not enough.
 on:
   workflow_call:
     inputs:
@@ -20,19 +14,18 @@ on:
     outputs:
       artifact:
         description: The artifact holding the finished output
-        # Parts after the one that finished are skipped, so the last output set is its.
+        # ADR 0003: parts after the finishing one skip, so the last set is its
         value: ${{ jobs.part-08.outputs.artifact || jobs.part-07.outputs.artifact || jobs.part-06.outputs.artifact || jobs.part-05.outputs.artifact || jobs.part-04.outputs.artifact || jobs.part-03.outputs.artifact || jobs.part-02.outputs.artifact || jobs.part-01.outputs.artifact }}
 
 permissions:
   contents: read
 
 env:
-  # The build files name the workspace, so every job uses the same one.
+  # ADR 0003: build files name the workspace, so every job uses the same
   CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
   XCODE: /Applications/Xcode_26.5.app
   CPU: ${{ inputs.cpu }}
-  # A job may run for 360 minutes; compiling stops after 300, which leaves
-  # time to pack and upload the output.
+  # ADR 0003: jobs cap at 360 minutes; stop at 300 to pack and upload
   BUILD_MINUTES: "300"
   LAST_PART: "08"
 
@@ -79,7 +72,6 @@ jobs:
         id: build
         run: mise run --skip-tools engine:hosted build --cpu "$CPU" --until "$(( JOB_START + BUILD_MINUTES * 60 ))"
 
-      # Also once the compile finished: the merge job takes this output.
       - name: Pack the output
         id: pack
         run: |
@@ -90,7 +82,6 @@ jobs:
         with:
           name: ${{ steps.pack.outputs.artifact }}
           path: ${{ runner.temp }}/engine-output/
-          # Already compressed.
           compression-level: 0
           if-no-files-found: error
           retention-days: 5

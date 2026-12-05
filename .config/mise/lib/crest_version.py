@@ -1,37 +1,4 @@
-"""Compute Crest's version from git.
-
-`Config/Version.xcconfig` holds the anchor version of the release line: the
-version of the last commit on main's first-parent history that changed
-MARKETING_VERSION. Every later commit on that history is one patch further on:
-
-    version(C) = X.Y.(Z + git rev-list --first-parent --count anchor..C)
-
-Pull requests never change the file; only opening a release line does, with
-`mise run version set --release`. A commit that isn't on main's
-first-parent history, such as a branch, takes the version of its merge base
-with main. Main is `origin/main` when the checkout has it, then `main`, then
-the commit's own history.
-
-    mise run version                  the version of HEAD
-    mise run version --at REF         the version of REF
-    mise run version next             the version the next commit on main gets
-    mise run version --on-main        fail unless the commit is on main's history
-    mise run version check [--static] check the version metadata and release notes
-    mise run version set --release X.Y.Z
-                                      open the X.Y release line at X.Y.Z (maintainers)
-
-Every published build takes its version from here, so it needs the full
-history; a shallow clone is refused rather than counted short.
-
-`check` validates that Config/Version.xcconfig holds only the anchor version,
-that the Info.plists and project.yml take it from the build settings, and the
-release notes. Without --static it also resolves the Xcode project's build
-settings, which needs macOS and Xcode; elsewhere it checks statically. Every
-command works on the working directory's checkout unless --repository-root
-names another. Release workflow jobs without mise run the `version`
-task by its path on the runner's own python3, so it keeps to the standard
-library.
-"""
+# ADR 0006: version = anchor + first-parent commits; stdlib only
 
 from __future__ import annotations
 
@@ -174,7 +141,6 @@ def has_ref(repository_root: pathlib.Path, ref: str) -> bool:
 
 
 def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[str | None]:
-    """The contents of each git object, read in one batch; None for one that is missing."""
     if not objects:
         return []
     output = subprocess.run(
@@ -199,7 +165,6 @@ def read_blobs(repository_root: pathlib.Path, objects: list[str]) -> list[str | 
 
 
 def version_file_values(repository_root: pathlib.Path, commits: list[str]) -> list[Version | None]:
-    """MARKETING_VERSION in each commit, read in one batch; None where the file is absent or invalid."""
     values: list[Version | None] = []
     for contents in read_blobs(repository_root, [f"{commit}:{VERSION_FILE_PATH}" for commit in commits]):
         try:

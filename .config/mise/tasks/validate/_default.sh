@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 #MISE description="macOS: script tests, bootstrap, then the macOS and iOS test suites"
 #MISE depends=["test:scripts", "bootstrap"]
-# One run at a time across worktrees: the suites share the Simulator.
+# ADR 0001: one run across worktrees; the suites share the Simulator
 #MISE lock="crest-xcode-tests"
 set -euo pipefail
 [[ $OSTYPE == darwin* ]] || { echo "validate needs macOS and Xcode." >&2; exit 1; }
 
-# One Derived Data for both suites: CREST_DERIVED_DATA_PATH's, kept, or a
-# temporary one removed on success, failure or interruption.
 if [[ -n ${CREST_DERIVED_DATA_PATH:-} ]]; then
   derived_data=$CREST_DERIVED_DATA_PATH
   mkdir -p "$derived_data"

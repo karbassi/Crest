@@ -1,23 +1,3 @@
-"""Identify, build and package the prebuilt content filter the core links.
-
-The content filter is Brave's adblock engine behind Crest's C interface,
-compiled from CrestCore/native/ContentFilter. Contributors and release builds
-download it prebuilt, so none of them needs Rust. The key hashes everything
-compiled into it: the crate and its lock file, the pinned toolchain and the
-build recipe, `content_filter_recipe.py`. This file, the key, the lock and the
-command line, is not hashed, so editing it needs no new archive.
-
-The lock names only the key, which `lock` rewrites. The `Content filter`
-workflow builds every family's archive on hosted runners and publishes them as
-the key's one release, each with a `.sha256` manifest and a build-provenance
-attestation, so no maintainer builds or uploads it by hand. Builds that
-download an archive check it against both.
-
-Each platform family (Apple, Windows, Linux) has an archive of its own under
-the same key, built on that family's own host: a Mac cannot link MSVC
-libraries and Windows cannot build Apple ones. `build` builds the family of
-the machine it runs on.
-"""
 import json
 from pathlib import Path
 
@@ -27,7 +7,6 @@ from content_filter_recipe import (  # noqa: F401
 from input_key import input_key
 
 LOCK = f"{CRATE}/artifact.lock.json"
-# Everything compiled into the content filter.
 INPUTS = (
     f"{CRATE}/Cargo.toml",
     f"{CRATE}/Cargo.lock",
@@ -51,14 +30,10 @@ def asset_name(key: str, family: str) -> str:
 
 
 def read_lock(repo: Path = REPOSITORY) -> dict:
-    """The lock: the key the committed sources hash to. A lock from before the
-    workflow published the filter also listed each archive's digests, which
-    nothing reads now."""
     return {"key": json.loads((repo / LOCK).read_text())["key"]}
 
 
 def checksum_name(key: str, family: str) -> str:
-    """The `.sha256` manifest published beside the family's archive."""
     return f"{asset_name(key, family)}.sha256"
 
 

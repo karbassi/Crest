@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Say which prebuilt artifacts a change needs a maintainer to publish.
-
-Each host's Chromium engine and the content filter are published once per key.
-This compares every key where the branch left its base (the merge base of
-`--base` and HEAD) with the checkout's, so a pull request can name the
-engines and content filter families its merge needs. A key that did not change
-is already published with the base. The base's keys come from the base's own
-scripts, since a later checkout may key its inputs another way.
-"""
 import io
 import json
 from pathlib import Path
@@ -19,7 +10,7 @@ import tempfile
 import chromium_engine
 
 REPO = chromium_engine.REPO
-# An earlier base keeps the engine scripts where they were then.
+# ADR 0002: earlier bases keep their scripts in Scripts/control-plane
 SCRIPTS = (".config/mise/lib", "Scripts/control-plane")
 
 
@@ -35,7 +26,6 @@ def merge_base(base: str) -> str:
 
 
 def extract(commit: str, paths, into: Path, repo=REPO):
-    """The tracked files under `paths` at `commit`, written into `into`; a path the commit lacks is skipped."""
     present = [path for path in paths
                if git("cat-file", "-e", f"{commit}:{path}", check=False, repo=repo).returncode == 0]
     if present:
@@ -45,12 +35,10 @@ def extract(commit: str, paths, into: Path, repo=REPO):
 
 
 def run_script(root: Path, code: str, *args):
-    """The output of `code` run against the scripts in `root`, in an interpreter of its own, or None when it fails."""
     result = subprocess.run([sys.executable, "-I", "-c", code, str(root), *args], capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-# Each snippet runs in the extracted tree, with its script folders first on the path.
 PREAMBLE = f"""
 import json, sys
 from pathlib import Path
@@ -78,7 +66,6 @@ print(content_filter.artifact_key(root))
 
 
 def commit_keys(commit: str, inputs_code: str, key_code: str, argument: str = "", repo=REPO):
-    """What `key_code` prints for the tree at `commit`, keyed by that tree's own scripts, or None."""
     with tempfile.TemporaryDirectory(prefix="crest-prebuilt-base-") as temporary:
         root = Path(temporary)
         extract(commit, [*SCRIPTS, chromium_engine.ENGINE], root, repo)

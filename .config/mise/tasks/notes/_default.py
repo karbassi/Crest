@@ -32,13 +32,8 @@ from release_note_catalog import (  # noqa: E402
 )
 
 
-# What a pull request may change without a release note: documentation,
-# Markdown anywhere, the repository's own tooling, and the version file, which
-# has its own rule. Everything else reaches the apps.
 NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", ".config/mise/")
-# The scripts that build, package and publish the core and the engine, and
-# the modules they share, shape what ships. The mise tasks that only run them
-# are tooling.
+# ADR 0006: scripts that build or publish the core and engine ship
 NOTED_FOLDERS = tuple(f".config/mise/{path}" for path in (
     "tasks/build/", "tasks/engine/", "tasks/filter/", "tasks/package/", "tasks/publish/",
     "tasks/catalog/ublock-resources.py", "lib/affected_prebuilts.py", "lib/chromium_",
@@ -48,7 +43,6 @@ NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE")
 
 
 def validate_working_tree(repository_root: pathlib.Path) -> list[NotesFile]:
-    """The notes in the working tree, checked without git."""
     files = notes_files(documents_in(repository_root / CATALOG_DIRECTORY))
     version_file = repository_root / VERSION_FILE_PATH
     if version_file.is_file():
@@ -63,7 +57,6 @@ def validate_working_tree(repository_root: pathlib.Path) -> list[NotesFile]:
 
 
 def needs_note(path: str) -> bool:
-    """Whether a change to `path` reaches the apps, so its pull request needs a release note."""
     if path in NOTE_FREE_FILES or path.endswith(".md"):
         return False
     if path.startswith(NOTED_FOLDERS):
@@ -74,10 +67,6 @@ def needs_note(path: str) -> bool:
 
 
 def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = "HEAD") -> tuple[str, ...]:
-    """The entries a pull request adds, after checking it follows the fragment rules.
-
-    The pull request is what `head` changes since its merge base with `base`.
-    """
     merge_base = git(repository_root, "merge-base", base, head)
     if merge_base.returncode != 0:
         raise CatalogValidationError(f"{head} shares no history with {base}")
@@ -115,7 +104,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
             for entry in file.entries
             if later.get(entry.identifier) != entry
         )
-        # Release order is as written, and the channels' cursors depend on it.
+        # ADR 0006: channel publication cursors depend on entry order
         existing = {entry.identifier for entry in file.entries}
         kept = [entry.identifier for entry in file.entries if entry.identifier in later]
         reordered = [entry.identifier for entry in later_entries if entry.identifier in existing]
@@ -166,12 +155,7 @@ def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = 
 
 
 def added_write_up(repository_root: pathlib.Path, ref: str) -> str | None:
-    """The Stable write-up `ref` adds to its first parent, relative to the
-    catalog directory; None when it adds none. It reads only `ref` and its
-    parent, so a checkout two commits deep answers it.
-
-    The release workflow publishes a merge commit that adds one as Stable.
-    """
+    # ADR 0007: reads only ref and its parent, so a depth-2 checkout works
     parent = git(repository_root, "rev-parse", "--verify", "--quiet", f"{ref}^1")
     if parent.returncode != 0:
         return None

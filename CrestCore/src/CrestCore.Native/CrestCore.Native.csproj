@@ -15,15 +15,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CrestCore/CrestCore.csproj" />
-    <!-- The contract generator runs before every compile; its outputs are not
-         tracked. It builds for the host, whatever runtime this publishes for. -->
+    <!-- ADR 0001: generator builds for the host and runs before every compile -->
     <ProjectReference Include="../../tools/CrestCore.Generator/CrestCore.Generator.csproj"
         ReferenceOutputAssembly="false" OutputItemType="CrestContractGenerator"
         GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;NativeLib" />
   </ItemGroup>
-  <!-- The generator reads the core assembly beside it and the string catalog,
-       and writes the untracked sources below. It reruns when one of those
-       inputs changes or an output is missing. -->
   <PropertyGroup>
     <CrestRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../..'))</CrestRepositoryRoot>
   </PropertyGroup>
@@ -43,8 +39,6 @@
   <Target Name="CrestGenerateContracts" AfterTargets="CrestCheckGeneratedContracts" BeforeTargets="CoreCompile"
       Inputs="@(CrestContractGenerator);@(CrestContractGenerator->'%(RootDir)%(Directory)CrestCore.dll');$(CrestRepositoryRoot)/CrestShared/Resources/Localizable.xcstrings"
       Outputs="$(CrestContractsStamp)">
-    <!-- The dotnet that runs this build: the CLI and Visual Studio 2026 set
-         DOTNET_HOST_PATH, older Visual Studio only the SDK's root. -->
     <PropertyGroup>
       <CrestDotnetHost>$(DOTNET_HOST_PATH)</CrestDotnetHost>
       <CrestDotnetHost Condition="'$(CrestDotnetHost)' == ''">$(DOTNET_EXPERIMENTAL_HOST_PATH)</CrestDotnetHost>

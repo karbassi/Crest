@@ -2,8 +2,6 @@
 #MISE description="Xcode: build the native core for the target being built"
 #MISE hide=true
 #MISE raw_args=true
-"""Build the native core for an Xcode target, reusing that build's derived data.
-Xcode's build phases run it through Config/mise-run.sh."""
 
 import fcntl
 import hashlib
@@ -19,28 +17,22 @@ import mac_core  # noqa: E402
 
 
 REPOSITORY = Path(__file__).resolve().parents[4]
-# The one contract source the generator writes under the core's sources.
 GENERATED_CODEC = "CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs"
-# The string catalog the generator reads besides the contract records.
 CATALOG = "CrestShared/Resources/Localizable.xcstrings"
 
 
 def architectures_of(library: Path) -> set:
-    """The architectures `library` holds."""
     return set(subprocess.check_output(["lipo", "-archs", str(library)], text=True).split())
 
 
 def dotnet_environment():
-    """The environment the core's dotnet runs under."""
-    # MSBuild imports environment names case-insensitively as project properties.
-    # Xcode's TARGETNAME otherwise renames every referenced assembly to Crest.
+    # ADR 0001: MSBuild imports env vars; Xcode's TARGETNAME renames assemblies
     inherited = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "DEVELOPER_DIR",
                  "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
-    # The content filter's own settings, and where Rust lives, reach its fetch.
     inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY", "CARGO_HOME", "RUSTUP_HOME"}
     environment = {k: v for k, v in os.environ.items()
                    if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
-    # MSBuild runs the content filter fetch with the Python running this.
+    # ADR 0001: MSBuild runs the content filter fetch with this Python
     environment["CrestPython"] = sys.executable
     return environment
 
@@ -82,8 +74,7 @@ def main():
         ["xcrun", "--sdk", platform, "--show-sdk-path"], text=True).strip()
     version = subprocess.check_output([dotnet, "--version"], cwd=core, env=environment, text=True).strip()
     sdk = subprocess.check_output(["xcrun", "--sdk", platform, "--show-sdk-version"], text=True).strip()
-    # The generated contract sources are the build's own output, so they are
-    # not inputs; the records and the catalog they come from are.
+    # ADR 0001: the generated codec is build output, not an input
     inputs = [p for p in source_files(core) if p.relative_to(repo).as_posix() != GENERATED_CODEC]
     inputs += [repo / CATALOG]
     inputs += list(core.glob("Directory.*")) + [repo / "global.json", Path(__file__).resolve(),

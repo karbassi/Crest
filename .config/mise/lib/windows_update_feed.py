@@ -1,20 +1,3 @@
-"""Sign a Windows installer and list it in Crest's Windows update feed.
-
-Installed Windows builds read a Sparkle-format appcast from the updates
-branch, as the Mac's do: `appcast-windows.xml` for Stable and Nightly, and
-`appcast-development-windows.xml` for Development. Each item's enclosure is
-the installer on GitHub Releases, marked `sparkle:os="windows"`, with its
-length and its Ed25519 signature (`sparkle:edSignature`) by the same key that
-signs the Mac's updates. Crest's engine checks both before it runs an
-installer. Sparkle's own generate_appcast runs only on a Mac, so this writes
-the Windows feed itself.
-
-The private key is read from standard input, or a file, as Sparkle's tools
-read it: base64 of the 32-byte seed, or of Sparkle's older 96-byte form (the
-64-byte expanded key and the public key). `release:windows-feed` is its
-command line.
-"""
-
 from __future__ import annotations
 
 import base64

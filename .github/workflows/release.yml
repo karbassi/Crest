@@ -2,15 +2,8 @@ name: Publish macOS release
 
 on:
   push:
-    # A maintainer can still publish Stable by pushing a version's tag.
     tags:
       - "v*.*.*"
-    # A push to main publishes only when the pushed commit is the merge commit
-    # of a pull request merged into main, and builds that commit with main's
-    # own workflow, never the pull request's code: Stable when the pull request
-    # adds a write-up under Documentation/ReleaseNotes/stable/, otherwise
-    # Development. GitHub blocks pull_request_target in public repositories,
-    # so the release never uses it.
     branches: [main]
   schedule:
     - cron: "15 8 * * *"
@@ -131,10 +124,7 @@ jobs:
             exit 1
           fi
 
-          # Runs join the queue as their lookups finish, not in merge order. A
-          # pull request merged into main after this one has its own run, which
-          # publishes both, so this run stands aside instead of replacing it.
-          # A Stable release is this commit's version alone, so it never does.
+          # ADR 0007: a Stable release is this commit's version alone
           pull_request=""
           newer=""
           if [[ -n "$merge" ]]; then
@@ -168,13 +158,7 @@ jobs:
   publish:
     name: Publish
     needs: merge
-    # Only a run that publishes joins the queue, so a direct push to main,
-    # including a commit made in GitHub's web editor, can never replace a
-    # publication waiting there. Stable waits in a queue of its own: a queue
-    # holds one waiting run and a newer one replaces it, which a later
-    # Development build may do to another Development build but never to a
-    # Stable release, whose version is its own commit's. The two write
-    # different feeds, and publish-feeds retries a push the other raced.
+    # ADR 0007: a queue keeps one waiting run; a newer one must not drop Stable
     if: >-
       !cancelled() &&
       (needs.merge.result == 'skipped' ||

@@ -184,12 +184,6 @@ def version_dates(repository_root: pathlib.Path, catalog: ReleaseNoteCatalog) ->
 def published_windows_versions(
     repository_root: pathlib.Path, channel: str, feed: str
 ) -> dict[Version, str]:
-    """Read each published release from the Windows feed's updates-branch history.
-
-    A Development tag alone identifies a Mac release. The signed Windows
-    enclosure in the feed is written only after Setup is published, and the
-    branch keeps earlier releases even after they rotate out of the feed.
-    """
     updates = "refs/remotes/origin/updates"
     if run_git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
         return {}

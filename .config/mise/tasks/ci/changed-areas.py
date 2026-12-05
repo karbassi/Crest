@@ -75,8 +75,6 @@ DESKTOP_ONLY = Area(
         ".github/workflows/windows-release.yml",
     ),
 )
-# What only the Apple apps read: their Swift, their project, and the engine
-# sources, which the desktop checks don't build.
 APPLE_ONLY = Area(
     name="Apple only",
     folders=(

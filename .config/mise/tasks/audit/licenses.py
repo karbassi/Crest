@@ -179,7 +179,6 @@ def audit_npm_packages(catalog: dict) -> int:
 def audit_workflow_actions(catalog: dict) -> int:
     expected = set(catalog["workflowActionRepositories"])
     actual: set[str] = set()
-    # The workflows and the repository's own composite actions they call.
     workflow_paths = [*WORKFLOW_DIRECTORY.glob("*.yml"), *ACTION_DIRECTORY.glob("*/action.yml")]
     for workflow_path in workflow_paths:
         for action in re.findall(r"^\s*-?\s*uses:\s*([^@\s]+)@", workflow_path.read_text(), re.M):

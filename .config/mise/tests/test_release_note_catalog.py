@@ -165,7 +165,7 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
         documentation = self.check_pull_request()
         self.assertEqual(documentation.returncode, 0, documentation.stderr)
 
-        # An engine input under the tooling folder still ships in the app.
+        # ADR 0006: engine inputs under .config/mise still ship in the app
         self.start_pull_request()
         engine_input = self.repository / ".config/mise/lib/chromium_host.py"
         engine_input.parent.mkdir(parents=True)
@@ -275,7 +275,6 @@ class ReleaseNoteCatalogTests(unittest.TestCase):
             self.assertIn("adds one write-up", result.stderr)
 
     def test_a_merged_write_up_marks_its_commit_as_stable(self) -> None:
-        """The release workflow publishes the merge commit that adds a write-up as Stable, at that commit's version."""
         self.write_fragment("merged-fix", [self.entry("merged-fix", "fixed", "Keep downloads reliable")])
         self.git("add", ".")
         self.git("commit", "-m", "merged pull request")

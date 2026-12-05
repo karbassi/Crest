@@ -1,15 +1,6 @@
 name: Content filter
 
-# The core links a prebuilt content filter, released once per key as
-# `content-filter-<key>`. This builds every family's archive on hosted runners
-# whenever the lock's key has no release yet, and in the merge queue or on main
-# publishes them, each with a `.sha256` manifest and a build-provenance
-# attestation, so a change to the filter needs no maintainer. The required
-# `Content filter` check holds a merge until the merged key is published. It
-# never commits: a bot commit on main would shift the versions git derives.
-#
-# There is no paths filter, since a required check must report on every pull
-# request; a run whose key is already published finishes in seconds.
+# ADR 0005: never commits (git derives versions); required, so no paths filter
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -53,7 +44,6 @@ jobs:
   build:
     name: Build the ${{ matrix.family }} content filter
     needs: key
-    # A draft pull request waits until it is ready for review.
     if: needs.key.outputs.state == 'missing' && !github.event.pull_request.draft
     strategy:
       fail-fast: false
@@ -94,8 +84,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Only code that reached the merge queue or main publishes; a pull request's
-  # run builds and stops.
   publish:
     name: Publish the content filter
     needs: [key, build]
@@ -132,8 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .config/mise/tasks/publish/content-filter.py --archives "$RUNNER_TEMP/content-filter"
 
-  # The required check. A pull request passes once every family builds; the
-  # merge queue and main pass only once the key is published.
+  # ADR 0005: PRs pass once all build; merge queue/main once key is published
   published:
     name: Content filter
     needs: [key, build, publish]

@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 #MISE description="Print the Chromium source the engine tasks build in; `--host HOST`, `--workspace DIR`"
 #MISE raw_args=true
-"""Print the prepared Chromium source in the workspace that engine:prepare,
-engine:apply, engine:configure and engine:build use without `--source`."""
 from pathlib import Path
 import sys
 

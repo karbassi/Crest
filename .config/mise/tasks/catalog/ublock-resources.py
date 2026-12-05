@@ -37,13 +37,6 @@ GITHUB_REPOSITORY = "crest-browser/Crest"
 LOCK = REPOSITORY / "CrestCore/native/ContentFilter/ublock-resources.lock.json"
 LIBRARY = REPOSITORY / "CrestCore/src/CrestCore/Application/ContentBlocking/FilterLibrary.cs"
 
-# Builds the resources Crest's content filter loads for scriptlets (`##+js(...)`)
-# and `$redirect` filters from a uBlock Origin source release, in adblock-rust's
-# resource format: each scriptlet and each function it depends on, as source, and
-# each redirect resource, as data. uBlock Origin's resources are GPL-3.0; Crest
-# fetches the generated file at runtime as data and never compiles it in.
-# Scriptlets uBlock runs only for trusted lists carry the permission only
-# Crest's own lists hold; those it runs only in an isolated world are left out.
 GENERATE = r"""
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, extname } from 'node:path';

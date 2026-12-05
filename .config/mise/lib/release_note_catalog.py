@@ -1,39 +1,3 @@
-"""Validate Crest's release notes under Documentation/ReleaseNotes.
-
-A pull request that changes Crest adds one fragment, `changes/<slug>.json`,
-and never touches the version:
-
-    {
-      "entries": [
-        { "id": "kebab-case-id", "category": "fixed", "message": "...", "platforms": ["mac"] }
-      ]
-    }
-
-A fragment's entries belong to the version of the commit that adds it to main,
-which `crest_version.py` computes from git, so pull requests merge in any order.
-A pull request with several fixes lists one entry for each in its fragment.
-
-A Stable release is the pull request that adds its curated write-up,
-`stable/<slug>.json`, holding only `release`:
-
-    { "release": { "summary": "...", "added": ["..."], "fixed": ["..."] } }
-
-Like a fragment's entries, the write-up belongs to the version of the commit
-that adds it to main, and the release workflow publishes that commit as
-Stable, so it never needs renaming when main moves. A pull request adds at
-most one.
-
-`<major>.<minor>/<version>.json` files are history: the entries of the versions
-from before versions came from git, and the write-ups of Stable versions
-published before write-ups took their version from git.
-
-An entry's ID, category, message and platforms never change once it is on main,
-and it never moves or goes away. Write-ups may be edited at any time. Leaving
-out `platforms` means the change reaches every platform, the desktop shell for
-Windows and Linux included; a change only the Apple apps receive lists `mac`,
-`ios` or both. The `notes` task is its command line.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -55,9 +19,7 @@ from crest_version import run_git as git
 CATALOG_DIRECTORY = "Documentation/ReleaseNotes"
 # Fragments live here, relative to the catalog directory.
 FRAGMENT_DIRECTORY = "changes"
-# Stable write-ups that take their version from git live here.
 WRITE_UP_DIRECTORY = "stable"
-# Every folder whose files take the version of the commit that adds them.
 GIT_VERSIONED_DIRECTORIES = (FRAGMENT_DIRECTORY, WRITE_UP_DIRECTORY)
 # The single catalog file the version files replaced; read only to compare a
 # commit against a parent that still has it.
@@ -115,18 +77,14 @@ class ReleaseWriteUp:
 
 @dataclass(frozen=True)
 class NotesFile:
-    """One file of the catalog: a version's file, a fragment or a Stable write-up."""
-
     # Relative to the catalog directory.
     path: str
-    # The version a version file is named for; None for a file whose version comes from git.
     named_version: Version | None
     entries: tuple[ReleaseNoteEntry, ...]
     write_up: ReleaseWriteUp | None
 
     @property
     def is_fragment(self) -> bool:
-        """Whether the file takes the version of the commit that adds it."""
         return self.named_version is None
 
 

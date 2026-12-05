@@ -47,8 +47,7 @@ import chromium_host  # noqa: E402
 
 
 def candidate_tag(key: str) -> str:
-    """The draft release a built but unpublished engine waits in. Release
-    packaging asks only for `release_tag`, so it never reads one."""
+    # ADR 0004: release packaging asks only for release_tag, never this one
     return f"chromium-engine-candidate-{key[:16]}"
 
 
@@ -222,8 +221,7 @@ HOST_OUTPUT = "out/CrestBaseline"
 
 
 def host_configuration_matches(source, lock, host):
-    """Whether `host`'s output is configured exactly as engine:configure
-    configures a performance build: the lock's arguments and the host's."""
+    # ADR 0004: must match what engine:configure writes for performance
     expected = {**lock["buildArguments"], **chromium_host.profile(host, lock)["performanceBuildArguments"]}
     try:
         text = (source / HOST_OUTPUT / "args.gn").read_text(encoding="utf-8")
@@ -263,14 +261,12 @@ def zip_engine(output, files, archive):
 
 
 def release_details(repository, tag):
-    """The release named `tag`, drafts included, or None."""
     found = subprocess.run(["gh", "release", "view", tag, "--repo", repository, "--json", "assets,isDraft,body"],
                            capture_output=True, text=True)
     return json.loads(found.stdout) if found.returncode == 0 else None
 
 
 def merged_into_main(repository, commit):
-    """Whether `commit` is on main, which GitHub's comparison of the two answers."""
     found = subprocess.run(["gh", "api", f"repos/{repository}/compare/main...{commit}", "--jq", ".status"],
                            capture_output=True, text=True)
     if found.returncode:
@@ -279,8 +275,6 @@ def merged_into_main(repository, commit):
 
 
 def verified_candidate(repository, candidate, key):
-    """Downloads the candidate's files and checks them against each other and
-    the key. Answers the provenance; refuses anything that does not match."""
     asset = chromium_engine.asset_name(key)
     with tempfile.TemporaryDirectory(prefix="crest-engine-candidate-") as temporary:
         run("gh", "release", "download", candidate, "--repo", repository, "--dir", temporary,
@@ -297,8 +291,6 @@ def verified_candidate(repository, candidate, key):
 
 
 def promote(repository, dry_run=False):
-    """Publishes the checkout's Mac engine from its draft candidate, once the
-    candidate's update is merged into main."""
     repo = chromium_engine.REPO
     key = chromium_engine.engine_key(repo, chromium_engine.MAC)
     tag, candidate = chromium_engine.release_tag(key), candidate_tag(key)
@@ -323,8 +315,7 @@ def promote(repository, dry_run=False):
     if dry_run:
         return
     if published:
-        # A draft under the engine's own tag would block the rename; it is
-        # never read, since only a published engine is.
+        # ADR 0002: a draft under the engine's tag blocks the rename; never read
         run("gh", "release", "delete", tag, "--repo", repository, "--yes")
     lock = read_json(repo / "CrestEngines/Chromium/source.lock.json")
     notes = (f"Chromium {lock['chromium']['version']} with Crest's native host, for release packaging.\n\n"

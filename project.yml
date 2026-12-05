@@ -239,14 +239,12 @@ targets:
         CREST_DEFAULT_UPDATE_CHANNEL: development
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CREST_REVIEW_BUILD"
         SWIFT_INCLUDE_PATHS: "$(PROJECT_DIR)/CrestContracts/include"
-        # .config/mise/lib/mac_core.py publishes it here.
         CREST_CORE_LIBRARY_DIR: "$(PROJECT_DIR)/CrestCore/artifacts/mac-core"
         OTHER_LDFLAGS: '$(inherited) "$(CREST_CORE_LIBRARY_DIR)/CrestCore.Native.dylib"'
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
         SWIFT_EMIT_LOC_STRINGS: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-    # It compiles the generated contract sources but links a core built
-    # apart from it, so it writes them itself.
+    # ADR 0001: links a separately built core, so generates contracts itself
     preBuildScripts:
       - name: Generate contract sources
         script: '"$SRCROOT/Config/mise-run.sh" generate'
@@ -408,8 +406,7 @@ targets:
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
         SWIFT_EMIT_LOC_STRINGS: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-    # It compiles the generated contract sources but links a core built
-    # apart from it, so it writes them itself.
+    # ADR 0001: links a separately built core, so generates contracts itself
     preBuildScripts:
       - name: Generate contract sources
         script: '"$SRCROOT/Config/mise-run.sh" generate'

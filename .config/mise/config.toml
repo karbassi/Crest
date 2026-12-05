@@ -1,29 +1,18 @@
-# Crest's pinned tools. Run `mise trust` and `mise install` once per clone,
-# then `mise run bootstrap`; `mise tasks` lists the rest, which mise finds in
-# .config/mise/tasks, one file each.
-
-# Task locks and tags need 2026.11.10.
+# ADR 0001: task locks and tags need this mise version
 min_version = "2026.11.10"
 
 [settings]
-# global.json is the .NET pin for mise and the SDK alike. mise
-# reads it only from the directory it starts in, so it sits at the root.
+# ADR 0001: mise reads global.json only from the directory it starts in
 idiomatic_version_file_enable_tools = ["dotnet"]
-# A task with `sources` skips while they hold the same contents as at its
-# last run, so switching branches back and forth doesn't rerun it.
 task.source_freshness_hash_contents = true
 
 [hooks]
-# A fresh clone has no contract sources until something generates them.
 postinstall = "mise run generate"
 
 [tools]
 node = "24.23.0"
 python = "3.14.10"
 ripgrep = "16.0.0"
-# rustup and cargo, for building the content filter from source: when its
-# sources differ from CrestCore/native/ContentFilter/artifact.lock.json, or
-# to publish it. Keep the version the crate's rust-toolchain.toml pins.
+# ADR 0005: keep the version the crate's rust-toolchain.toml pins
 rust = { version = "1.99.1", profile = "minimal" }
-# Crest.xcodeproj is tracked; a different XcodeGen rewrites its schemes.
 "aqua:yonaskolb/XcodeGen" = { version = "2.46.0", os = ["macos"] }

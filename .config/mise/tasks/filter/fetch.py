@@ -50,14 +50,12 @@ REPOSITORY = "crest-browser/Crest"
 
 DOWNLOADS = "https://github.com/{repository}/releases/download/{tag}/{asset}"
 DOWNLOAD_ATTEMPTS = 5
-# The workflow whose attestation an archive must carry, in its repository.
 SIGNER_WORKFLOW = ".github/workflows/content-filter.yml"
-# What the cache records for a family once its archive is verified.
 VERIFIED = "verified.json"
 
 
 class Unpublished(Exception):
-    """The key's archive cannot be downloaded, as before the Content filter workflow publishes it."""
+    pass
 
 
 def verified(path: Path, digest: str) -> bool:
@@ -65,8 +63,6 @@ def verified(path: Path, digest: str) -> bool:
 
 
 def download(url: str) -> bytes:
-    """The file at `url`. A transfer the connection cuts short carries on from
-    where it stopped, a few times at most."""
     data = b""
     failure = None
     for attempt in range(DOWNLOAD_ATTEMPTS):
@@ -123,7 +119,6 @@ def attestation_required() -> bool:
 
 
 def check_attestation(archive: Path, repository: str):
-    """Checks that the Content filter workflow of `repository` built `archive`."""
     gh = shutil.which("gh")
     signed_in = gh is not None and subprocess.run([gh, "auth", "status"], capture_output=True).returncode == 0
     if not signed_in:
@@ -140,8 +135,6 @@ def check_attestation(archive: Path, repository: str):
 
 
 def unpack(key: str, family: str, folder: Path, repository: str):
-    """Downloads the family's archive for `key`, checks it against its manifest
-    and attestation, and keeps every member with the digests it had."""
     tag = content_filter.release_tag(key)
     asset = content_filter.asset_name(key, family)
     print(f"Downloading the content filter {asset}", file=sys.stderr)

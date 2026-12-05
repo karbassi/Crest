@@ -112,9 +112,7 @@ internal sealed partial class FilterLibrary {
     /// filter loads, as Crest publishes them for download, and how they are
     /// named on the device and on the wire.
     private const string ResourcesRelease = "ublock-resources-1.75.4";
-    /// The SHA-256 of the resources `mise run catalog:ublock-resources`
-    /// builds for that release, which the core requires before it loads them:
-    /// code it runs in pages comes only from a reviewed pin.
+    // ADR 0005: code run in pages comes only from this reviewed pin
     private const string ResourcesSHA256 = "e9cbfd34a2708f446a114dc17e8aba8e772541c0999b4a29950df0368fa3ad09";
     private const string ResourcesName = "resources";
     internal static readonly Guid ResourcesId = new("6f0b8c52-3d1e-4f7a-9a51-7c2d4e8b1f30");

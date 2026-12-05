@@ -144,7 +144,6 @@ enum BrowserTabEmojiChoices {
             .filter { $0.matches(query) }
     }
 
-    /// The catalog `mise run catalog:emoji` bundles, read once.
     private static let catalog: BrowserEmojiCatalogDocument = {
         guard let url = Bundle.main.url(forResource: "EmojiCatalog", withExtension: "json"),
             let data = try? Data(contentsOf: url)

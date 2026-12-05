@@ -258,8 +258,6 @@ jobs:
     # experimental builds can come from any branch.
     environment: experimental
     env:
-      # The release links only a content filter the Content filter workflow
-      # attested.
       CREST_CONTENT_FILTER_ATTESTATION: require
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -435,9 +433,6 @@ jobs:
             exit 1
           fi
 
-          # --- Crest: Chromium's engine with Crest's interface and WebKit. The
-          # engine is prebuilt and published once per engine revision; see
-          # .config/mise/tasks/publish/engine.py. ---
           engine_root="$release_root/engine"
           engine_tag="$(mise run --quiet --skip-tools engine:key tag)"
           engine_asset="$(mise run --quiet --skip-tools engine:key asset)"

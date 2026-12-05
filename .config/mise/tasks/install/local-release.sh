@@ -3,15 +3,10 @@
 #MISE confirm="Replace /Applications/Crest.app with a local Release build?"
 set -euo pipefail
 
-# Builds Crest's dual-engine Mac app the way the release workflow does, signs
-# it with this Mac's Developer ID identity, and installs it in /Applications.
-# The Chromium engine is the published one matching this checkout's engine
-# inputs; set CREST_CHROMIUM_APP to a locally built Chromium.app to use that
-# instead. It stays compatible with the bash 3.2 macOS ships.
+# ADR 0001: stays compatible with the bash 3.2 macOS ships
 
 [[ $OSTYPE == darwin* ]] || { echo "install:local-release needs macOS and Xcode." >&2; exit 1; }
 
-# This file is .config/mise/tasks/install/local-release.sh.
 repository_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 application_path="/Applications/Crest.app"
 repository="crest-browser/Crest"
@@ -24,7 +19,7 @@ development_appcast_url="https://updates.crestbrowser.com/appcast-development.xm
 derived_data_path="${CREST_LOCAL_RELEASE_DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/Crest-LocalRelease}"
 engine_cache_root="${CREST_ENGINE_CACHE:-$HOME/Library/Caches/Crest-local-release}"
 lsregister="/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"
-# bash matches a quoted =~ pattern literally, so the patterns live in variables.
+# ADR 0001: bash matches a quoted =~ pattern literally
 whole_number='^[0-9]+$'
 build_number_pattern='^[0-9]+([.][0-9]+)*$'
 

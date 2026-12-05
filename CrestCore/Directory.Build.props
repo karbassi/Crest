@@ -9,7 +9,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <Deterministic>true</Deterministic>
-    <!-- The Python the build's scripts run under; mise's tasks pass their own. Windows names it python, not python3. -->
     <CrestPython Condition="'$(CrestPython)' == '' and '$(OS)' == 'Windows_NT'">python</CrestPython>
     <CrestPython Condition="'$(CrestPython)' == ''">python3</CrestPython>
   </PropertyGroup>

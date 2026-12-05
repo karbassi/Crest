@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Contracts for the guards around the App Store archive workflow."""
 
 from __future__ import annotations
 
@@ -46,7 +45,7 @@ class AppStoreArchiveTests(unittest.TestCase):
     def test_archive_guard_rejects_version_and_build_drift(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = pathlib.Path(temporary_directory)
-            # A checkout one commit past its 0.5.25 anchor, which makes it 0.5.26.
+            # ADR 0006: one commit past its 0.5.25 anchor makes it 0.5.26
             repository = root / "repository"
             (repository / "Config").mkdir(parents=True)
             (repository / "Config" / "Version.xcconfig").write_text("MARKETING_VERSION = 0.5.25\n")
@@ -60,7 +59,6 @@ class AppStoreArchiveTests(unittest.TestCase):
             ):
                 subprocess.run(["git", *arguments], cwd=repository, check=True, capture_output=True)
 
-            # The iPhone app keeps Info.plist at its root, the Mac app in Contents.
             for platform, info_folder in (("ios", ""), ("macos", "Contents")):
                 archive = root / f"{platform}.xcarchive"
                 app = archive / "Products" / "Applications" / "Crest.app"

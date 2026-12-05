@@ -31,8 +31,6 @@ import pathlib
 import subprocess
 import sys
 
-# This file is .config/mise/tasks/version/convert-bump.py; the release-note
-# modules it uses live in .config/mise/lib.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 from crest_version import VERSION_FILE_PATH  # noqa: E402
 from release_note_catalog import (  # noqa: E402

@@ -27,14 +27,11 @@ CrestCore/**/obj/
 CrestCore/artifacts/
 CrestCore/native/ContentFilter/target/
 
-# The Xcode project XcodeGen writes from project.yml. Its package pins stay
-# tracked.
 /Crest.xcodeproj/**
 !/Crest.xcodeproj/**/
 !/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
-# Contract sources the generator writes from CrestCore.Contracts. The engine
-# contract header stays tracked: the published Chromium engine is keyed on it.
+# ADR 0002: engine contract header stays tracked; the engine is keyed on it
 /CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs
 /CrestShared/Infrastructure/Core/Generated/*.generated.swift
 /CrestContracts/include/crest_contracts.h

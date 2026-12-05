@@ -1,9 +1,5 @@
 name: Sign and publish macOS release
 
-# Publish macOS release calls this inside its queue once its event may
-# publish: a Stable tag, the Nightly schedule, a manual dispatch, or a push to
-# main that merged a pull request, which is Stable when the pull request added
-# a write-up. It publishes the commit that event names.
 on:
   workflow_call:
     inputs:
@@ -83,15 +79,11 @@ jobs:
               --minimum "$build_number"
           )"
 
-          # A Stable release from a merge creates its own tag, since a tag a
-          # workflow pushes with its token starts no other workflow.
+          # ADR 0007: a tag pushed with the workflow token starts no workflow
           create_tag=false
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
             channel=stable
           elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            # The caller publishes a push to main only when it is the merge
-            # commit of a pull request merged into main, and asks for Stable
-            # when that commit adds a write-up, which is checked again here.
             channel=development
             if [[ "$REQUESTED_CHANNEL" == "stable" ]]; then
               write_up="$(python3 .config/mise/tasks/notes/_default.py --added-write-up "$source_sha")"
@@ -112,10 +104,6 @@ jobs:
             channel=nightly
           fi
 
-          # Windows publishes a commit only when what Windows ships changed
-          # since the build its channel's feed offers. Development reads its
-          # own feed and Nightly shares Stable's, as on the Mac. Stable and a
-          # manual run always publish.
           if [[ "$channel" == "development" ]]; then
             windows_feed_name=appcast-development-windows.xml
           else
@@ -133,9 +121,6 @@ jobs:
           fi
           printf 'Windows release: %s\n' "$windows_changed" >> "$GITHUB_STEP_SUMMARY"
 
-          # The version comes from git: the anchor in Config/Version.xcconfig
-          # plus the commits on main since it (.config/mise/lib/crest_version.py). A
-          # Stable tag must name a commit on main's own history.
           if [[ "$channel" == "stable" ]]; then
             marketing_version="$(python3 .config/mise/tasks/version/_default.py --on-main)"
           else
@@ -163,8 +148,7 @@ jobs:
           if [[ "$channel" == "stable" ]]; then
             expected_tag="v${marketing_version}"
             if [[ "$create_tag" == true ]]; then
-              # A rerun finds the tag its first attempt pushed; any other
-              # commit under the tag is refused.
+              # ADR 0007: a rerun reuses its own tag; a tag on another commit fails
               tagged="$(git rev-parse -q --verify "refs/tags/${expected_tag}^{commit}" || true)"
               if [[ -n "$tagged" && "$tagged" != "$source_sha" ]]; then
                 printf '%s already names %s, not %s.\n' "$expected_tag" "$tagged" "$short_sha" >&2
@@ -287,9 +271,6 @@ jobs:
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
 
-  # Stable waits here for a reviewer of the production-stable environment,
-  # once its source validates and its engine is published. The environment
-  # holds no secrets; the release job's own environment does.
   stable-approval:
     name: Approve Stable
     needs: [preflight, validate, engine]
@@ -316,8 +297,6 @@ jobs:
     timeout-minutes: 180
     environment: production
     env:
-      # The release links only a content filter the Content filter workflow
-      # attested.
       CREST_CONTENT_FILTER_ATTESTATION: require
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -493,9 +472,6 @@ jobs:
             exit 1
           fi
 
-          # --- Crest: Chromium's engine with Crest's interface and WebKit. The
-          # engine is prebuilt and published once per engine revision; see
-          # .config/mise/tasks/publish/engine.py. ---
           engine_root="$release_root/engine"
           engine_tag="$(mise run --quiet --skip-tools engine:key tag)"
           engine_asset="$(mise run --quiet --skip-tools engine:key asset)"
@@ -649,9 +625,6 @@ jobs:
               --asset "$checksum_asset" \
               --asset "$symbols_asset"
           else
-            # A Stable release from a merge tags its commit as a maintainer's
-            # tag would: annotated, named for its version. A rerun reuses the
-            # tag the preflight found on this commit.
             if [[ "$CREATE_TAG" == "true" ]] \
                 && ! git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null; then
               git config user.name "github-actions[bot]"
@@ -764,10 +737,6 @@ jobs:
           }
           authorization_header="$(git config --get "http.${GITHUB_SERVER_URL}/.extraheader")"
 
-          # Stable publishes in a queue of its own, so another release may
-          # push the updates branch while this one writes it. Each attempt
-          # starts again from the branch as it is, and a push it raced tries
-          # again from there.
           publish_feeds() {
             rm -rf "$feed_source" "$feed_source-webkit" "$updates_checkout"
             mkdir -p "$feed_source" "$updates_checkout"
@@ -806,8 +775,7 @@ jobs:
 
           delay=2
           for attempt in 1 2 3 4 5 6; do
-            # A subshell outside any condition keeps errexit, so any failing
-            # step ends the attempt.
+            # ADR 0007: a subshell outside any condition keeps errexit
             set +e
             ( set -e; publish_feeds )
             published=$?
@@ -837,10 +805,6 @@ jobs:
             "$RUNNER_TEMP/Sparkle-2.9.6" \
             -depth -delete 2>/dev/null || true
 
-  # A Stable release uploads the iPhone and iPad build of the same commit to
-  # App Store Connect once the Mac app is published, after a reviewer of the
-  # app-store environment approves. Submitting it for review stays a step in
-  # App Store Connect.
   app-store:
     name: Upload to App Store Connect
     needs: [preflight, release]
@@ -855,8 +819,6 @@ jobs:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       build_number: ${{ needs.preflight.outputs.build_number }}
 
-  # The Windows engine for the commit, built on the Windows builder when its
-  # key has none yet, while the Mac app builds.
   windows-engine:
     name: Prepare Windows Chromium engine
     needs: preflight
@@ -869,9 +831,6 @@ jobs:
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
 
-  # Crest for Windows joins the same release once the Mac app published it,
-  # on every channel, with its own feeds beside the Mac's on the updates
-  # branch. It waits for the repository variable until Windows builds ship.
   windows:
     name: Publish for Windows
     needs: [preflight, release, windows-engine]

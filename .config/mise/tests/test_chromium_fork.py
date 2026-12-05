@@ -155,9 +155,6 @@ class WorkspaceTests(unittest.TestCase):
                 host_patch(repo)
 
     def test_reinstalling_the_host_keeps_the_timestamps_of_unchanged_files(self):
-        # Ninja rebuilds by timestamp: a host reversed and installed again must
-        # not make Chromium recompile every source that includes a file whose
-        # bytes came back the same, but must for one whose bytes changed.
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             source = directory / "src"
@@ -493,7 +490,7 @@ class StableEngineKeyTests(unittest.TestCase):
             git("init", "-q")
             git("config", "user.email", "test@example.com")
             git("config", "user.name", "Test")
-            # The newest stable release predates the move to .config/mise/lib.
+            # ADR 0002: the newest stable release predates the move to .config/mise
             script = repo / "Scripts/control-plane/chromium_engine.py"
             script.parent.mkdir(parents=True)
             script.write_bytes(b'import hashlib\nfrom pathlib import Path\nHOST_INPUTS = {"mac-arm64": ()}\n'
@@ -514,7 +511,6 @@ class StableEngineKeyTests(unittest.TestCase):
             self.assertEqual(key, hashlib.sha256(b"released\n").hexdigest())
 
     def test_a_release_is_keyed_without_this_checkouts_modules(self):
-        # This checkout has already imported its own input_key; the release must get the one it shipped.
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
 

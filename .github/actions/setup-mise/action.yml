@@ -9,21 +9,15 @@ inputs:
 runs:
   using: composite
   steps:
-    # The checkout's own configuration is the only one a job loads.
     - name: Trust the repository's mise configuration
       shell: bash
       run: echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
-    # mise starts a bash task with the first bash on PATH. On Windows that must
-    # be Git Bash, not the WSL launcher in System32.
     - name: Put Git Bash first on PATH
       if: runner.os == 'Windows'
       shell: pwsh
       run: Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\bin"
 
-    # Otherwise the postinstall hook's `mise run generate`, and any later
-    # `mise run`, would install every pinned tool. Such jobs get their
-    # generated sources from the core's build or npm's prepare.
     - name: Install only the requested tools
       if: inputs.tools != ''
       shell: bash
@@ -33,6 +27,5 @@ runs:
       with:
         version: 2026.12.1
         install_args: ${{ inputs.tools }}
-        # The default key hashes the mise config and the tool list, but not
-        # the .NET pin in global.json.
+        # ADR 0001: mise-action's default cache key ignores global.json
         cache_key_prefix: mise-v1-${{ hashFiles('global.json') }}

@@ -12239,7 +12239,6 @@ class Cli {
     constructor(args) {
         this.args = args;
         const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-        // This file is .config/mise/tasks/desktop/snapshots.mjs.
         const root = resolve(scriptDirectory, "../../../..");
         this.commands = [new CaptureCommand(root), new CompareCommand()];
     }

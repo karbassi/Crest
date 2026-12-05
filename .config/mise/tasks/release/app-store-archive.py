@@ -30,9 +30,7 @@ import crest_version  # noqa: E402
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[4]
 BUNDLE_IDENTIFIER = "com.pauldavis.crest"
-# Prerelease builds end in a letter. Apple accepts these release candidates
-# for App Store and TestFlight submissions all the same:
-# https://developer.apple.com/help/app-store-connect/release-notes/
+# ADR 0007: Apple accepts these release candidates for submission
 SUBMISSION_PRERELEASE_BUILDS = frozenset({"27A266a"})
 
 
@@ -41,7 +39,6 @@ class GuardError(Exception):
 
 
 def required_xcode_major(repository_root: pathlib.Path) -> int:
-    """The major version of project.yml's Xcode pin, the oldest that builds Crest."""
     project = repository_root / "project.yml"
     if not project.is_file():
         raise GuardError("project.yml is missing.")
@@ -96,7 +93,7 @@ def check_archive(archive: pathlib.Path, build: str, repository_root: pathlib.Pa
     if not isinstance(application_path, str) or re.fullmatch(r"Applications/[^/]+\.app", application_path) is None:
         raise GuardError(f"The archive has an invalid application path '{application_path or 'unset'}'.")
     application = archive / "Products" / application_path
-    # A Mac app keeps its Info.plist in Contents; an iOS app at its root.
+    # ADR 0007: Mac apps keep Info.plist in Contents, iOS apps at the root
     info_path = application / "Contents" / "Info.plist"
     if not info_path.is_file():
         info_path = application / "Info.plist"

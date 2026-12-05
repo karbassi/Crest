@@ -1,13 +1,6 @@
 name: App Store archive
 run-name: App Store • ${{ inputs.platform }} • ${{ github.ref_name }}
 
-# Archives Crest for App Store Connect and uploads the iPhone and iPad build
-# to TestFlight. It refuses anything but Crest's own repository, a
-# submission-supported Xcode, the exact commit, and an archive whose version
-# is the one git gives it. Every Stable release calls
-# it once the Mac app is published, and a reviewer of the app-store
-# environment approves the upload. A maintainer can also start it by hand.
-# Submitting a build for review stays a step in App Store Connect.
 on:
   workflow_call:
     inputs:
@@ -79,20 +72,14 @@ jobs:
             exit 1
           fi
 
-          # Every commit on main has its own version, so an archive comes from
-          # main or a tag on main's first-parent history; a branch would share
-          # its merge base's version with the main commit that build belongs to.
+          # ADR 0006: a branch build would share a main commit's version
           if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF_TYPE" != "tag" ]]; then
             printf 'App Store archives run from main or a tag; %s is neither.\n' "$GITHUB_REF" >&2
             exit 1
           fi
           marketing_version="$(python3 .config/mise/tasks/version/_default.py --on-main)"
 
-          # App Store Connect accepts only a build number above every build
-          # already uploaded for the version. The offset keeps this workflow's
-          # numbers above the last Xcode Cloud CI_BUILD_NUMBER. A Stable
-          # release passes its Mac build number, which only rises and starts
-          # above any run number this workflow reaches by hand.
+          # ADR 0007: ASC needs rising build numbers, above Xcode Cloud's last
           if [[ ! "$BUILD_OFFSET" =~ ^[0-9]+$ ]]; then
             printf 'Set the CREST_APP_STORE_BUILD_OFFSET repository variable above the last Xcode Cloud build number.\n' >&2
             exit 1
@@ -108,8 +95,6 @@ jobs:
           fi
 
           ios='{"platform":"ios","scheme":"CrestMobile","destination":"generic/platform=iOS","signs":true}'
-          # The Mac app ships through Developer ID only, so its archive is
-          # built unsigned to check that it compiles and carries this version.
           macos='{"platform":"macos","scheme":"Crest","destination":"generic/platform=macOS","signs":false}'
           case "$PLATFORM" in
             ios) matrix="{\"include\":[$ios]}" ;;
@@ -131,7 +116,6 @@ jobs:
     needs: preflight
     runs-on: xcode-27
     timeout-minutes: 120
-    # Its reviewers approve every upload, by hand or after a Stable release.
     environment: app-store
     concurrency:
       group: crest-app-store-${{ matrix.platform }}
@@ -145,7 +129,6 @@ jobs:
       SCHEME: ${{ matrix.scheme }}
       DESTINATION: ${{ matrix.destination }}
       SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
-      # The archive links only a content filter the Content filter workflow attested.
       CREST_CONTENT_FILTER_ATTESTATION: require
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -174,11 +157,6 @@ jobs:
         shell: bash
         run: mise run release:app-store-archive xcode
 
-      # Xcode signs the archive for development and the export for
-      # distribution, with automatic signing through the App Store Connect
-      # API key. The imported development identity keeps Xcode from creating
-      # a new certificate on every run; distribution uses the team's
-      # cloud-managed certificate.
       - name: Install signing credentials
         if: matrix.signs
         shell: bash
@@ -248,9 +226,7 @@ jobs:
           else
             signing=(CODE_SIGNING_ALLOWED=NO)
           fi
-          # Settings on the command line reach every target, so the app and
-          # its extensions share the version and build; the checkout's
-          # Config/Version.xcconfig and CURRENT_PROJECT_VERSION stay as they are.
+          # ADR 0006: command-line settings reach every target, extensions included
           xcodebuild archive \
             -project Crest.xcodeproj \
             -scheme "$SCHEME" \
@@ -278,7 +254,6 @@ jobs:
           if [[ "$UPLOAD" == "true" ]]; then destination="upload"; else destination="export"; fi
           team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' project.yml)"
           test -n "$team_id"
-          # Xcode keeps the version and build the archive carries.
           export_options="$RELEASE_ROOT/ExportOptions.plist"
           plutil -create xml1 "$export_options"
           plutil -insert method -string app-store-connect "$export_options"

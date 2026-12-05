@@ -1,9 +1,5 @@
 name: Publish Windows release
 
-# The opt-in Windows release publishes Setup beside the Mac build of every
-# channel and adds its Ed25519 signature to the channel's Windows feed on the
-# updates branch: appcast-development-windows.xml for Development, and
-# appcast-windows.xml, which Stable and Nightly share as on the Mac.
 on:
   workflow_call:
     inputs:
@@ -40,7 +36,6 @@ jobs:
     environment: production
     env:
       PYTHONUTF8: "1"
-      # Setup links only a content filter the Content filter workflow attested.
       CREST_CONTENT_FILTER_ATTESTATION: require
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -112,8 +107,6 @@ jobs:
           }
           installer_name="Installer-${RELEASE_ASSET_BASE}-windows-x64.exe"
           installer="$(cygpath -u "$RUNNER_TEMP")/crest-windows/out/$installer_name"
-          # Stable keeps every build in its feed, as the Mac's does; the
-          # prerelease channels keep their newest.
           case "$RELEASE_CHANNEL" in
             development) feed=appcast-development-windows.xml; maximum_versions=1 ;;
             nightly) feed=appcast-windows.xml; maximum_versions=1 ;;

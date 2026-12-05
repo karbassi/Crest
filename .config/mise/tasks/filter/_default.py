@@ -21,8 +21,6 @@ from content_filter import (  # noqa: E402
 
 
 def build(repo: Path, output: Path, family: str) -> dict:
-    """Builds every library of `family` into its archive in `output`, beside
-    the archive's `.sha256` manifest. Answers what the archive holds."""
     key = artifact_key(repo)
     entry = package(repo, output / asset_name(key, family), family)
     (output / checksum_name(key, family)).write_text(
@@ -39,16 +37,12 @@ LICENSE_FILES = ("LICENSE", "LICENCE", "COPYING", "UNLICENSE")
 
 
 def crates(repo: Path = REPOSITORY) -> list:
-    """Every crate Cargo.lock resolves, other than Crest's own, as (name, version)."""
     text = (repo / CRATE / "Cargo.lock").read_text()
     found = re.findall(r'^\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"', text, re.MULTILINE)
     return sorted((name, version) for name, version in found if name != "crest-content-filter")
 
 
 def notices(repo: Path = REPOSITORY) -> str:
-    """The license texts of every crate the content filter is built from,
-    each distinct text once with the crates it covers. A crate that ships no
-    license file is covered by its declared license's standard text."""
     metadata = json.loads(subprocess.run([cargo(repo), "metadata", "--format-version", "1", "--locked"],
                                          cwd=repo / CRATE, env=cargo_environment(repo), check=True,
                                          capture_output=True, text=True).stdout)
@@ -70,7 +64,7 @@ def notices(repo: Path = REPOSITORY) -> str:
         if isinstance(text, tuple):
             _, name, version, license_name, authors = text
             body = standard["LICENSE-APACHE" if "Apache" in license_name else "LICENSE-MIT"]
-            # The borrowed text's copyright lines name another crate's authors.
+            # ADR 0005: borrowed copyright lines name another crate's authors
             lines = [line for line in body.splitlines() if not line.startswith("Copyright ")]
             if "Apache" not in license_name:
                 lines.insert(lines.index("") + 1 if "" in lines else 0, f"Copyright (c) {authors}")
@@ -99,7 +93,6 @@ def affected(base: str):
 
 
 def published(repository: str, key: str) -> bool:
-    """Whether every family's archive and manifest is released under `key`."""
     result = subprocess.run(["gh", "api", f"repos/{repository}/releases/tags/{release_tag(key)}"],
                             capture_output=True, text=True)
     if result.returncode:
