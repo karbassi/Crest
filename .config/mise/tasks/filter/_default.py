@@ -136,7 +136,7 @@ def main():
         print(f"Wrote {NOTICES} for {len(crates())} crates.")
         return
     if args.command == "published":
-        key = read_lock()["key"]
+        key = read_lock()
         ready = published(args.repository, key)
         if args.state:
             print("published" if ready else "missing")
@@ -147,7 +147,7 @@ def main():
                              "reaches main")
         return
     if args.command == "lock":
-        key, locked = artifact_key(), read_lock()["key"]
+        key, locked = artifact_key(), read_lock()
         if not args.check:
             write_lock(key)
             print(f"{LOCK} names {key[:16]}.")

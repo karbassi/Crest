@@ -54,7 +54,7 @@ def main():
 
     repo = content_filter.REPOSITORY
     key = content_filter.artifact_key(repo)
-    if content_filter.read_lock(repo)["key"] != key:
+    if content_filter.read_lock(repo) != key:
         raise SystemExit(f"{content_filter.LOCK} names another key than the sources' {key[:16]}: "
                          "run `mise run filter lock` and commit the lock")
     tag = content_filter.release_tag(key)

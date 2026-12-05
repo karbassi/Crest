@@ -29,8 +29,8 @@ def asset_name(key: str, family: str) -> str:
     return f"Crest-Content-Filter-{key[:16]}-{family}.zip"
 
 
-def read_lock(repo: Path = REPOSITORY) -> dict:
-    return {"key": json.loads((repo / LOCK).read_text())["key"]}
+def read_lock(repo: Path = REPOSITORY) -> str:
+    return json.loads((repo / LOCK).read_text())["key"]
 
 
 def checksum_name(key: str, family: str) -> str:

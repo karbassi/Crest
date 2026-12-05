@@ -165,7 +165,7 @@ def unpack(key: str, family: str, folder: Path, repository: str):
 
 
 def published_library(runtime: str, cache: Path, repository: str) -> Path:
-    key = content_filter.read_lock()["key"]
+    key = content_filter.read_lock()
     family = content_filter.TARGETS[runtime][2]
     folder = cache / key[:16] / family
     library = folder / content_filter.member(runtime)
@@ -217,7 +217,7 @@ def main():
     args = parser.parse_args()
 
     from_source = args.from_source
-    if not from_source and content_filter.read_lock()["key"] != content_filter.artifact_key():
+    if not from_source and content_filter.read_lock() != content_filter.artifact_key():
         if content_filter.cargo() is None:
             raise SystemExit(f"The content filter's sources differ from {content_filter.LOCK} and no Rust "
                              "toolchain is installed: install rustup, or run `mise run filter lock` if the "
